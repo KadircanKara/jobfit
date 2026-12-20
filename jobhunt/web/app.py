@@ -74,17 +74,20 @@ class AppState:
         # The counts read every stored job title, a few seconds on a big
         # corpus. Kept until the titles or the boards could have changed.
         self._board_counts: tuple[tuple[Any, ...], dict[str, Any]] | None = None
+        # Held while counting, so requests that arrive together share one scan.
+        self._board_counts_lock = threading.Lock()
 
     def board_counts(self) -> dict[str, Any]:
-        filters = prefs_module.filters_path(self.config)
-        key = (
-            filters.stat().st_mtime if filters.exists() else None,
-            self.boards.state.finished_at,
-            self.supervisor.state.finished_at if self.supervisor is not None else None,
-        )
-        if self._board_counts is None or self._board_counts[0] != key:
-            self._board_counts = (key, board_scope.summary(self.config, board_sources()))
-        return self._board_counts[1]
+        with self._board_counts_lock:
+            filters = prefs_module.filters_path(self.config)
+            key = (
+                filters.stat().st_mtime if filters.exists() else None,
+                self.boards.state.finished_at,
+                self.supervisor.state.finished_at if self.supervisor is not None else None,
+            )
+            if self._board_counts is None or self._board_counts[0] != key:
+                self._board_counts = (key, board_scope.summary(self.config, board_sources()))
+            return self._board_counts[1]
 
     def busy(self) -> bool:
         """Whether anything would be lost by stopping the process now."""

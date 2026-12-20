@@ -6,7 +6,9 @@ rewritten without anyone having to trust that it still adds up.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import itertools
+import time
 
 import pytest
 from sqlalchemy import select
@@ -180,3 +182,36 @@ def test_a_caller_that_edits_the_payload_cannot_corrupt_the_cache(corpus):
     assert "locations" in second
     assert "Astronaut" not in [row["value"] for row in second["titles"]]
     assert second["titles"][0]["count"] == 3, "the nested row must be a copy too"
+
+
+def test_requests_arriving_together_share_one_count(corpus, monkeypatch):
+    """The scan is slow on a cold corpus, and every open tab asks at once."""
+    scans = []
+    real = vocab._title_counts
+
+    def slow(config):
+        scans.append(1)
+        time.sleep(0.2)  # long enough for the others to arrive
+        return real(config)
+
+    monkeypatch.setattr(vocab, "_title_counts", slow)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        payloads = list(pool.map(lambda _: vocab.build(corpus), range(8)))
+
+    assert len(scans) == 1
+    assert all(payload == payloads[0] for payload in payloads)
+
+
+def test_a_failed_count_does_not_block_the_next_request(corpus, monkeypatch):
+    real = vocab._title_counts
+
+    def explode(_config):
+        raise RuntimeError("disk went away")
+
+    monkeypatch.setattr(vocab, "_title_counts", explode)
+    with pytest.raises(RuntimeError):
+        vocab.build(corpus)
+    monkeypatch.setattr(vocab, "_title_counts", real)
+
+    assert vocab.build(corpus)["titles"]
