@@ -7,6 +7,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 logs="$root/data/logs"
+# shellcheck source=scripts/dev-match.sh
+. "$root/scripts/dev-match.sh"
 mkdir -p "$logs"
 
 # Secrets live in .env (gitignored) and nothing else reads it: config.py says so
@@ -45,9 +47,9 @@ start() { # name, pattern that identifies an already-running one, logfile, comma
   echo "$name: started (pid $pid) → $log"
 }
 
-start api "jobhunt serve" "$logs/api.log" \
+start api "$api_match" "$logs/api.log" \
   "$root/.venv/bin/jobhunt" serve --port "$api_port" --no-open --idle-timeout "$idle"
-start ui "vite" "$logs/ui.log" \
+start ui "$ui_match" "$logs/ui.log" \
   npm --prefix "$root/ui" run dev
 
 sleep 2
