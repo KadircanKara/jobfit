@@ -6,13 +6,17 @@ rewritten without anyone having to trust that it still adds up.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import itertools
+import time
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
+from jobhunt import board_scope
 from jobhunt.db import models
-from jobhunt.db.session import session_scope
+from jobhunt.db.session import get_engine, session_scope
+from jobhunt.render import review
 from jobhunt.web import vocab
 
 _seeded = itertools.count()
@@ -180,3 +184,82 @@ def test_a_caller_that_edits_the_payload_cannot_corrupt_the_cache(corpus):
     assert "locations" in second
     assert "Astronaut" not in [row["value"] for row in second["titles"]]
     assert second["titles"][0]["count"] == 3, "the nested row must be a copy too"
+
+
+def test_requests_arriving_together_share_one_count(corpus, monkeypatch):
+    """The scan is slow on a cold corpus, and every open tab asks at once."""
+    scans = []
+    real = vocab._title_counts
+
+    def slow(config):
+        scans.append(1)
+        time.sleep(0.2)  # long enough for the others to arrive
+        return real(config)
+
+    monkeypatch.setattr(vocab, "_title_counts", slow)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        payloads = list(pool.map(lambda _: vocab.build(corpus), range(8)))
+
+    assert len(scans) == 1
+    assert all(payload == payloads[0] for payload in payloads)
+
+
+def test_a_failed_count_does_not_block_the_next_request(corpus, monkeypatch):
+    real = vocab._title_counts
+
+    def explode(_config):
+        raise RuntimeError("disk went away")
+
+    monkeypatch.setattr(vocab, "_title_counts", explode)
+    with pytest.raises(RuntimeError):
+        vocab.build(corpus)
+    monkeypatch.setattr(vocab, "_title_counts", real)
+
+    assert vocab.build(corpus)["titles"]
+
+
+def test_the_counts_never_read_the_job_rows(corpus):
+    """Rows are mostly description text: reading them took a minute on a big corpus."""
+    statements = []
+
+    def record(_conn, _cursor, statement, parameters, _context, _many):
+        statements.append((statement, parameters))
+
+    engine = get_engine(corpus.db_path)
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        vocab._title_counts(corpus)
+        vocab._country_counts(corpus)
+        board_scope.relevant_board_ids(corpus)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert len(statements) == 3
+    with engine.connect() as connection:
+        for statement, parameters in statements:
+            plan = connection.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", parameters).all()
+            assert "COVERING INDEX" in plan[0][3], plan
+
+
+def test_the_count_index_is_not_picked_for_the_shortlist(corpus):
+    """Most jobs are active, so finding them through an index fetches nearly
+    every row out of order: the shortlist took a minute instead of seconds."""
+    plans = []
+    engine = get_engine(corpus.db_path)
+
+    def record(conn, _cursor, statement, parameters, _context, _many):
+        if statement.startswith("SELECT"):
+            plans.extend(
+                row[3]
+                for row in conn.connection.execute(f"EXPLAIN QUERY PLAN {statement}", parameters)
+            )
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        review.shortlist(corpus)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert any("scores" in step for step in plans)
+    assert not [step for step in plans if "title" in step]

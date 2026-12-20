@@ -1,7 +1,9 @@
 """Which boards a run fetches, and the on-demand check of the rest. No network."""
 from __future__ import annotations
 
+import concurrent.futures
 import datetime as dt
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -264,3 +266,24 @@ def test_a_source_whose_fetch_raises_is_reported_not_fatal(cfg, corpus, monkeypa
 
     monkeypatch.setattr(sync, "fetch_pass", fetch)
     assert list(sync.prefetch_as_done(cfg, ["ashby"])) == [("ashby", None, "RuntimeError: boom")]
+
+
+def test_board_count_requests_arriving_together_share_one_scan(cfg, corpus, monkeypatch) -> None:
+    from jobhunt.web.app import AppState
+
+    scans = []
+    real = board_scope.summary
+
+    def slow(*args):
+        scans.append(1)
+        time.sleep(0.2)  # long enough for the others to arrive
+        return real(*args)
+
+    monkeypatch.setattr(board_scope, "summary", slow)
+    jh = AppState(cfg)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        counts = list(pool.map(lambda _: jh.board_counts(), range(8)))
+
+    assert len(scans) == 1
+    assert all(count == counts[0] for count in counts)

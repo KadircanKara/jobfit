@@ -174,6 +174,13 @@ class Job(Base):
     __table_args__ = (
         UniqueConstraint("source", "external_id", name="uq_job_source_external"),
         Index("ix_job_market_active_seen", "market", "is_active", "first_seen_at"),
+        # Covering indexes: the title, country and board counts (web/vocab.py,
+        # board_scope.py) read only these columns, and without them SQLite walks
+        # every description to get at the titles. `is_active` goes last: leading
+        # with it makes SQLite use the index for any query on active jobs, which
+        # fetches most of the table row by row and is far slower than a scan.
+        Index("ix_jobs_country_title_active", "country", "title", "is_active"),
+        Index("ix_jobs_board_title", "board_id", "title"),
     )
 
 

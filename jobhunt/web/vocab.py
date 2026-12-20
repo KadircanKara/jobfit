@@ -97,10 +97,14 @@ def _generation(config: Config) -> tuple[int, int]:
 
 
 # Keyed by database, because one process can serve more than one corpus and a
-# count from the wrong one is worse than no cache. Guarded by a lock: requests
-# are served from a threadpool and a run works the corpus from its own thread.
+# count from the wrong one is worse than no cache. Each entry is read and
+# written under its database's build lock; `_locks_guard` guards the locks.
 _cache: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
-_cache_lock = threading.Lock()
+_locks_guard = threading.Lock()
+# One per database, held for the length of a count. Requests that arrive while
+# one is counting wait for its answer: on a cold corpus the scan takes long
+# enough that every open tab repeating it used up the connection pool.
+_build_locks: dict[str, threading.Lock] = {}
 
 
 def build(config: Config) -> dict[str, Any]:
@@ -110,15 +114,16 @@ def build(config: Config) -> dict[str, Any]:
     sync shows up on the very next request instead of one expiry later.
     """
     key = str(config.db_path)
-    generation = _generation(config)
-    with _cache_lock:
+    with _locks_guard:
+        build_lock = _build_locks.setdefault(key, threading.Lock())
+    with build_lock:
+        generation = _generation(config)
         cached = _cache.get(key)
         if cached is not None and cached[0] == generation:
-            return copy.deepcopy(cached[1])
-
-    payload = _build(config)
-    with _cache_lock:
-        _cache[key] = (generation, payload)
+            payload = cached[1]
+        else:
+            payload = _build(config)
+            _cache[key] = (generation, payload)
     # Handed out by value. The entry is a plain dict of lists of dicts, so a
     # caller keeping the result and editing it would otherwise be editing what
     # every later request gets back. A tenth of a millisecond against that.
