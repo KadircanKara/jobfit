@@ -771,7 +771,6 @@ def test_a_gate_prompt_carries_the_location_and_the_country_separately(cfg) -> N
 
     assert "{location}" not in text and "{country}" not in text
     assert "based in Istanbul, Turkey" in text
-    assert "a country other than Turkey" in text
 
 
 def test_an_unknown_location_tells_the_gate_not_to_score_on_it(cfg) -> None:
@@ -787,14 +786,13 @@ def test_an_unknown_location_tells_the_gate_not_to_score_on_it(cfg) -> None:
     assert runner.UNKNOWN_LOCATION in text
 
 
-def test_the_shipped_prompts_only_penalise_a_stated_residency_requirement() -> None:
-    """Pins the rule itself: an office abroad is not a penalty, a stated
-    requirement to already live abroad is."""
-    text = (deterministic.PACKAGED_FILTERS.parent / "prompts/remote_fit.md").read_text()
-
-    assert "must already be" in text
-    assert "no location penalty" in text
-    assert "The candidate will relocate" in text
+def test_the_shipped_prompts_never_score_on_location() -> None:
+    """Location is screened by rank/location.py, before and after the gate.
+    A prompt that also penalised it would bury jobs the screen kept."""
+    for name in ("remote_fit.md", "yc_fit.md"):
+        text = " ".join((deterministic.PACKAGED_FILTERS.parent / "prompts" / name).read_text().split())
+        assert "Never lower a score for location" in text
+        assert "sponsorship" not in text
 
 
 # --- a band of one level ------------------------------------------------------

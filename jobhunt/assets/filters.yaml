@@ -24,12 +24,8 @@ profiles:
     hard_requires:
       remote_type: [remote, hybrid]
     hard_excludes:
-      - "US only"
-      - "must reside in"
-      - "must be located in"
       - "W2"
       - "EST overlap required"
-      - "authorized to work in the United States"
     timezone:
       base: "Europe/Istanbul"
       min_overlap_hours: 4

@@ -34,8 +34,10 @@ One button runs the whole pipeline, with each step's progress live on screen:
    open; a closed one never reaches the list.
 
 Pause keeps what a run already fetched; Stop ends it. Filters (titles,
-locations, seniority, salary, work authorization and the rest) are set on the
-same page.
+locations, seniority, salary and the rest) are set on the same page. Locations
+screen jobs before any scoring: an on-site or hybrid job in a country not
+picked is dropped, and so is a remote job whose posting says applicants must be
+based in countries none of which are picked.
 
 ### Shortlist
 

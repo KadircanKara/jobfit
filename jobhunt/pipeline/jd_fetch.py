@@ -1,7 +1,7 @@
 """Fetch a posting's own page when the source gave no description.
 
 Some boards list jobs without their body (Personio's feed carries none), and
-the fit gate cannot judge fit or read a work-authorization requirement from a
+the fit gate cannot judge fit or read a residency requirement from a
 title. Before a job is gated, its page is fetched and flattened to text here.
 
 Only the app fetches. The gate itself never gets a network tool, so a posting

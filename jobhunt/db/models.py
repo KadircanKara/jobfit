@@ -150,14 +150,12 @@ class Job(Base):
     client_total_spent: Mapped[float | None] = mapped_column(Float)
     client_region: Mapped[str | None] = mapped_column(String(100))
 
-    # What the fit gate read about work authorization, once it has read the
-    # posting (`auth_checked_at` set). Country codes the posting requires the
-    # applicant to already be authorized in, and "offered" / "refused" / None
-    # for visa sponsorship. Until the gate runs, stage 1 reads the same facts
-    # from the description by pattern; see rank/authorization.py.
-    work_auth_required: Mapped[list | None] = mapped_column(JSON)
-    visa_sponsorship: Mapped[str | None] = mapped_column(String(10))
-    auth_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    # Where the fit gate read that applicants must be based, resident or
+    # authorized to work, as country codes, once it has read the posting
+    # (`residency_checked_at` set). Until the gate runs, stage 1 reads the same
+    # from the description by pattern; see rank/location.py.
+    residency_required: Mapped[list | None] = mapped_column(JSON)
+    residency_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
 
     # When the posting's own page last showed it still open, checked just before
     # the job went on a shortlist. See pipeline/liveness.py.

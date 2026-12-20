@@ -29,7 +29,7 @@ from jobhunt import store
 from jobhunt.config import Config
 from jobhunt.db.models import Company, Job, Score, utcnow
 from jobhunt.db.session import session_scope
-from jobhunt.rank import authorization, deterministic, profile
+from jobhunt.rank import deterministic, location, profile
 
 # The gate reads a truncated description. PLAN.md section 7 says roughly 1500
 # tokens; 6000 characters is that, and it keeps a 20 job batch inside a sane
@@ -46,7 +46,7 @@ MAX_PER_COMPANY = 3
 # counts climb, large enough that the callback is not the expensive part.
 PROGRESS_EVERY = 50
 
-# A job scored before the gate reported work authorization is read again once
+# A job scored before the gate reported residency is read again once
 # if its score was at least this. Below every market's surface bar, so all
 # that could still reach a shortlist are covered, and the long tail is not.
 RECHECK_FLOOR = 0.5
@@ -217,7 +217,7 @@ def emit(
     constraints change, and a verdict produced under criteria the user has since
     disagreed with should not be frozen in place.
 
-    Without `regate`, a job scored before the gate reported work authorization
+    Without `regate`, a job scored before the gate reported residency
     comes back once if it scored high enough to matter, so the jobs that could
     reach the shortlist are the ones read for it first.
 
@@ -242,7 +242,7 @@ def emit(
             stmt = stmt.where(
                 or_(
                     Score.llm_score.is_(None),
-                    and_(Job.auth_checked_at.is_(None), Score.llm_score >= RECHECK_FLOOR),
+                    and_(Job.residency_checked_at.is_(None), Score.llm_score >= RECHECK_FLOOR),
                 )
             )
         if market:
@@ -296,8 +296,7 @@ def emit(
                 "score": "float 0.0 to 1.0",
                 "reasoning": "one sentence, persisted, written for a human",
                 "red_flags": "list of short strings, only what the posting states",
-                "work_authorization_required": "list of countries or regions, [] if none",
-                "visa_sponsorship": "offered | refused | unstated",
+                location.GATE_FIELD: "list of countries or regions, [] if none",
             },
         },
         "batches": [
@@ -344,8 +343,8 @@ def _gate_record(job: Job, company: Company | None, score: Score) -> dict[str, A
         "deterministic_boost": (score.deterministic_notes or {}).get("boost"),
         "description": description[:DESCRIPTION_CHARS],
         "description_truncated": len(description) > DESCRIPTION_CHARS,
-        # What the cut-off part says about work authorization, if anything.
-        "authorization_lines_after_cut": authorization.relevant_lines(
+        # What the cut-off part says about where applicants must be, if anything.
+        "residency_lines_after_cut": location.relevant_lines(
             description, DESCRIPTION_CHARS
         ) or None,
     }
@@ -366,47 +365,25 @@ def _salary_text(job: Job) -> str | None:
 UNKNOWN_LOCATION = "not stated — do not assume one, and do not score on location"
 
 
-# Appended to every market's gate prompt, whatever the user ticked: the two
-# facts are recorded on the job either way, so changing the ticks later needs no
-# second read of the posting. `{authorized}` and `{sponsorship}` are filled in.
-AUTHORIZATION_RULE = """
+# Appended to every market's gate prompt. The list is recorded on the job
+# whatever locations are picked, so changing them later needs no second read of
+# the posting.
+LOCATION_RULE = f"""
 
-## Work authorization
+## Location
 
-The candidate is authorized to work in: {authorized}. {sponsorship}
+The app screens jobs on location itself, before and after you score them, so
+never lower a score for where a job is or who it is open to. Score the work.
 
-The app applies the candidate's authorization rules itself, from the two fields
-below, so do not lower a score only to express them. A stated requirement to be
-authorized in a country the candidate is authorized in is not a location
-problem.
+For every job, add one field to its object:
 
-For every job, add two fields to its object:
-
-- "work_authorization_required": the countries or regions, as the posting names
-  them ("United States", "EU"), where it says the applicant must ALREADY be
-  authorized to work - a hard requirement such as "must be authorized to work
-  in", "right to work in X is required", "citizens only". An empty list if it
-  states none. A job location, a time zone, a preference, or "we hire in X" is
-  not a requirement.
-- "visa_sponsorship": "offered" if the posting offers visa sponsorship or
-  work-permit support, "refused" if it says it does not sponsor, "unstated"
-  otherwise.
+- "{location.GATE_FIELD}": the countries or regions, as the posting names
+  them ("United States", "EU"), where it says the applicant must already be
+  based, resident, or authorized to work - "must be based in", "US residents
+  only", "must be authorized to work in", "citizens only", or a location such
+  as "Remote (US only)". An empty list if it states none. An office address,
+  a time zone, a preference, or "we hire in X" is not a requirement.
 """
-
-
-def _authorization_rule(filters: dict[str, Any]) -> str:
-    from jobhunt.preferences import MANAGED_KEY
-
-    managed = filters.get(MANAGED_KEY) or {}
-    ticked = [str(name) for name in managed.get("work_authorization") or []]
-    sponsorship = (
-        "They need visa sponsorship to work anywhere else."
-        if managed.get("sponsorship_required")
-        else "They do not need visa sponsorship."
-    )
-    return AUTHORIZATION_RULE.replace(
-        "{authorized}", ", ".join(ticked) if ticked else "no country stated"
-    ).replace("{sponsorship}", sponsorship)
 
 
 def _prompt_text(
@@ -431,7 +408,7 @@ def _prompt_text(
         # countries and a city in that slot makes the rule unusable.
         .replace("{location}", where.text if where else UNKNOWN_LOCATION)
         .replace("{country}", where.country_name if where else UNKNOWN_LOCATION)
-    ) + _authorization_rule(filters)
+    ) + LOCATION_RULE
 
 
 @dataclasses.dataclass
@@ -457,7 +434,7 @@ def ingest(config: Config, path: pathlib.Path, model: str | None = None) -> Inge
     job id would be worse than losing a verdict.
     """
     result = IngestResult()
-    who = authorization.Candidate.from_rules(deterministic.load_filters(config).get("global") or {})
+    allowed = location.allowed_from_rules(deterministic.load_filters(config).get("global") or {})
     raw = json.loads(path.read_text(encoding="utf-8"))
     verdicts = _flatten_verdicts(raw)
     result.read = len(verdicts)
@@ -489,28 +466,27 @@ def ingest(config: Config, path: pathlib.Path, model: str | None = None) -> Inge
             row.llm_reasoning = _reasoning(verdict)
             row.llm_model = model or verdict.get("model") or "claude-code"
             row.scored_at = utcnow()
-            _record_authorization(job, row, verdict, who)
+            _record_residency(job, row, verdict, allowed)
             result.written += 1
     return result
 
 
-def _record_authorization(
-    job: Job, row: Score, verdict: dict[str, Any], who: authorization.Candidate
+def _record_residency(
+    job: Job, row: Score, verdict: dict[str, Any], allowed: frozenset[str]
 ) -> None:
-    """Keep what the gate read about authorization, and act on it now.
+    """Keep where the gate read applicants must be, and act on it now.
 
     Stage 1 already applied the patterns, but the gate may have found a
-    requirement they missed. Dropping here, rather than waiting for the next
+    restriction they missed. Dropping here, rather than waiting for the next
     run's stage 1, keeps the job off the shortlist this run builds.
     """
-    # Stamped even when the gate left the fields out, or a job re-read for them
+    # Stamped even when the gate left the field out, or a job re-read for it
     # would be picked for re-reading on every run. The patterns still apply.
-    facts = authorization.from_gate(verdict) or authorization.NOTHING
-    job.work_auth_required = sorted(facts.required)
-    job.visa_sponsorship = facts.sponsorship
-    job.auth_checked_at = utcnow()
-    merged = authorization.merge(facts, authorization.extract(job.description_text or job.description_md))
-    dropped = authorization.decide(merged, job.country, who)
+    read = location.from_gate(verdict) or frozenset()
+    job.residency_required = sorted(read)
+    job.residency_checked_at = utcnow()
+    required = read | location.extract(job.description_text or job.description_md)
+    dropped = location.decide(job.remote_type, job.country, job.location_raw, required, allowed)
     if not dropped:
         return
     code, reason = dropped

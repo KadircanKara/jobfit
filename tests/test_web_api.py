@@ -656,7 +656,7 @@ def test_clearing_while_a_run_is_going_is_refused(client, monkeypatch):
     assert client.post("/api/runs/current/clear").status_code == 409
 
 
-def test_the_filters_carry_the_authorization_settings(client):
+def test_the_filters_no_longer_carry_authorization_settings(client):
     body = client.get("/api/filters").json()
-    assert body["filters"]["work_authorization"] == []
-    assert body["filters"]["sponsorship_required"] is False
+    assert "work_authorization" not in body["filters"]
+    assert "sponsorship_required" not in body["filters"]

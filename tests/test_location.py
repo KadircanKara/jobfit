@@ -1,4 +1,4 @@
-"""Work authorization and visa sponsorship: reading postings, and the decision."""
+"""Location screening: reading postings, and the decision."""
 from __future__ import annotations
 
 import json
@@ -11,119 +11,92 @@ from jobhunt import store
 from jobhunt.db.models import Job, Score
 from jobhunt.db.session import session_scope
 from jobhunt.pipeline import jd_fetch
-from jobhunt.rank import authorization as auth
 from jobhunt.rank import deterministic, runner
+from jobhunt.rank import location as loc
 from jobhunt.sources.base import JobPosting
 
 # --- reading a posting ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("sentence", "required", "sponsorship"),
+    ("sentence", "required"),
     [
-        ("Candidates must be authorized to work in the United States.", {"US"}, None),
-        ("You must be legally authorised to work in the UK without sponsorship.", {"GB"}, "refused"),
-        ("Right to work in the UK is required.", {"GB"}, None),
-        ("US work authorization required.", {"US"}, None),
-        ("This position is open to U.S. citizens and permanent residents only.", {"US"}, None),
-        ("Applicants must have a valid work permit for Germany.", {"DE"}, None),
-        ("We are unable to sponsor visas at this time.", set(), "refused"),
-        ("Visa sponsorship is available for this role.", set(), "offered"),
-        ("We offer relocation and visa support.", set(), "offered"),
-        ("We are an E-Verify employer and verify employment eligibility.", set(), None),
-        ("Must be based in a timezone that overlaps with ours.", set(), None),
-        ("We sponsor visas for EU roles but cannot sponsor for US roles.", set(), None),
+        ("Candidates must be authorized to work in the United States.", {"US"}),
+        ("You must be legally authorised to work in the UK without sponsorship.", {"GB"}),
+        ("Right to work in the UK is required.", {"GB"}),
+        ("US work authorization required.", {"US"}),
+        ("This position is open to U.S. citizens and permanent residents only.", {"US"}),
+        ("Applicants must have a valid work permit for Germany.", {"DE"}),
+        ("You must be based in Germany.", {"DE"}),
+        ("Applicants must reside in Canada.", {"CA"}),
+        ("We are hiring candidates based in Spain only.", {"ES"}),
+        ("This role is restricted to EU residents.", {"DE", "FR"}),
+        ("We are unable to sponsor visas at this time.", set()),
+        ("We are an E-Verify employer and verify employment eligibility.", set()),
+        ("Must be based in a timezone that overlaps with ours.", set()),
     ],
 )
-def test_the_plain_wordings_are_read(sentence, required, sponsorship) -> None:
-    facts = auth.extract(sentence)
-    assert set(facts.required) == required
-    assert facts.sponsorship == sponsorship
+def test_the_plain_wordings_are_read(sentence, required) -> None:
+    found = loc.extract(sentence)
+    assert required <= found if len(required) > 1 else found == required
 
 
 def test_a_region_requirement_covers_every_country_in_it() -> None:
-    facts = auth.extract("You need to be eligible to work in the EU.")
-    assert {"DE", "FR", "IE"} <= facts.required and "TR" not in facts.required
+    found = loc.extract("You need to be eligible to work in the EU.")
+    assert {"DE", "FR", "IE"} <= found and "TR" not in found
 
 
 def test_a_two_letter_word_is_not_read_as_a_country() -> None:
-    assert auth.extract("You must be authorized to work in it, obviously.").required == frozenset()
+    assert loc.extract("You must be authorized to work in it, obviously.") == frozenset()
 
 
-def test_the_gate_answer_is_read_and_bad_values_ignored() -> None:
-    facts = auth.from_gate({"work_authorization_required": ["United States"], "visa_sponsorship": "refused"})
-    assert facts == auth.Facts(required=frozenset({"US"}), sponsorship="refused")
-    assert auth.from_gate({"visa_sponsorship": "maybe"}).sponsorship is None
-    assert auth.from_gate({"score": 0.5}) is None
+def test_the_gate_answer_is_read_and_a_missing_one_is_none() -> None:
+    assert loc.from_gate({loc.GATE_FIELD: ["United States"]}) == frozenset({"US"})
+    assert loc.from_gate({loc.GATE_FIELD: []}) == frozenset()
+    assert loc.from_gate({"score": 0.5}) is None
 
 
-def test_a_footer_requirement_reaches_the_gate_past_its_cut() -> None:
-    text = "Great role. " * 600 + "Candidates must be authorized to work in Canada."
-    assert "authorized to work in Canada" in auth.relevant_lines(text, 6000)
-    assert auth.relevant_lines("short", 6000) == ""
+def test_a_footer_restriction_reaches_the_gate_past_its_cut() -> None:
+    text = "Great role. " * 600 + "Candidates must be based in Canada."
+    assert "based in Canada" in loc.relevant_lines(text, 6000)
+    assert loc.relevant_lines("short", 6000) == ""
 
 
 # --- the decision --------------------------------------------------------------
 
-TR_ONLY = auth.Candidate(authorized=frozenset({"TR"}), anywhere=False, needs_sponsorship=True)
-TR_NO_SPONSOR = auth.Candidate(authorized=frozenset({"TR"}), anywhere=False, needs_sponsorship=False)
+TR = frozenset({"TR"})
 
 
-def _facts(required=(), sponsorship=None):
-    return auth.Facts(required=frozenset(required), sponsorship=sponsorship)
+def test_onsite_or_hybrid_in_an_unpicked_country_is_dropped() -> None:
+    for model in ("onsite", "hybrid", "unknown"):
+        code, reason = loc.decide(model, "DE", "Berlin, Germany", frozenset(), TR)
+        assert code == "location_mismatch" and "Germany" in reason
 
 
-def test_sponsorship_offered_keeps_the_job_whatever_it_requires() -> None:
-    assert auth.decide(_facts({"US"}, "offered"), "US", TR_ONLY) is None
+def test_onsite_in_a_picked_country_is_kept() -> None:
+    assert loc.decide("onsite", "TR", "Istanbul", frozenset(), TR) is None
 
 
-def test_a_hard_requirement_elsewhere_drops_the_job() -> None:
-    code, reason = auth.decide(_facts({"US"}), "US", TR_ONLY)
-    assert code == "auth_required" and "United States" in reason
+def test_onsite_with_no_known_country_is_kept() -> None:
+    assert loc.decide("onsite", None, None, frozenset(), TR) is None
 
 
-def test_a_hard_requirement_the_candidate_meets_keeps_it() -> None:
-    assert auth.decide(_facts({"TR"}), "TR", TR_ONLY) is None
+def test_remote_is_judged_on_what_the_posting_requires_not_where_the_office_is() -> None:
+    assert loc.decide("remote", "US", "Remote", frozenset(), TR) is None
+    assert loc.decide("remote", "US", "Remote", frozenset({"US"}), TR)[0] == "residency_required"
+    assert loc.decide("remote", "US", "Remote", frozenset({"US", "TR"}), TR) is None
 
 
-def test_a_hard_requirement_drops_even_when_sponsorship_is_not_needed() -> None:
-    assert auth.decide(_facts({"US"}), "US", TR_NO_SPONSOR)[0] == "auth_required"
-
-
-def test_no_requirement_keeps_the_job_whatever_the_ticks() -> None:
-    assert auth.decide(_facts(), "US", TR_ONLY) is None
-
-
-def test_refused_sponsorship_drops_only_a_candidate_who_needs_it() -> None:
-    assert auth.decide(_facts((), "refused"), "DE", TR_ONLY)[0] == "no_sponsorship"
-    assert auth.decide(_facts((), "refused"), "DE", TR_NO_SPONSOR) is None
-
-
-def test_refused_sponsorship_where_the_candidate_is_authorized_keeps_it() -> None:
-    assert auth.decide(_facts((), "refused"), "TR", TR_ONLY) is None
-
-
-def test_refused_sponsorship_in_an_unknown_country_keeps_it() -> None:
-    assert auth.decide(_facts((), "refused"), None, TR_ONLY) is None
-
-
-def test_authorized_anywhere_keeps_everything() -> None:
-    anywhere = auth.Candidate(authorized=frozenset(), anywhere=True, needs_sponsorship=True)
-    assert auth.decide(_facts({"US"}, "refused"), "US", anywhere) is None
-
-
-def test_the_readings_merge_rather_than_overrule() -> None:
-    merged = auth.merge(_facts((), "offered"), _facts({"US"}, "refused"))
-    assert merged == _facts({"US"}, "offered")
-    assert auth.merge(None, _facts({"US"})) == _facts({"US"})
+def test_no_locations_picked_means_no_screen() -> None:
+    assert loc.decide("onsite", "DE", "Berlin", frozenset(), frozenset()) is None
+    assert loc.decide("remote", None, None, frozenset({"US"}), frozenset()) is None
 
 
 # --- stage 1 and the gate ------------------------------------------------------
 
 RULES = {
     "profiles": {"global_remote": {"llm_gate_prompt": "prompts/remote_fit.md"}},
-    "global": {"work_authorization": ["TR"], "sponsorship_required": True},
-    "_managed_by_jobhunt_config": {"work_authorization": ["Turkey"], "sponsorship_required": True},
+    "global": {"location_countries": ["TR"]},
 }
 
 
@@ -146,29 +119,29 @@ def _write_rules(cfg) -> None:
     path.write_text(json.dumps(RULES))
 
 
-def _codes(cfg, job_id) -> list[str]:
+def _codes(cfg, job_id, rules=RULES) -> list[str]:
     with session_scope(cfg.db_path) as session:
         job = session.get(Job, job_id)
-        return deterministic.evaluate(job, job.company, RULES).codes
+        return deterministic.evaluate(job, job.company, rules).codes
 
 
-def test_stage_one_drops_a_posting_that_says_so(cfg) -> None:
-    job_id = _job(cfg, description_text="Must be authorized to work in the US. " + "Work. " * 80)
-    assert "auth_required" in _codes(cfg, job_id)
+def test_stage_one_drops_a_remote_posting_restricted_elsewhere(cfg) -> None:
+    job_id = _job(cfg, description_text="Must be based in the US. " + "Work. " * 80)
+    assert "residency_required" in _codes(cfg, job_id)
 
 
-def test_stage_one_keeps_a_posting_that_says_nothing(cfg) -> None:
+def test_stage_one_keeps_a_remote_posting_that_says_nothing(cfg) -> None:
     assert _codes(cfg, _job(cfg)) == []
 
 
-def test_nothing_ticked_means_authorized_nowhere(cfg) -> None:
-    """The rule as set: a hard requirement drops the job unless the matching
-    place is ticked, and with nothing ticked no place is."""
-    job_id = _job(cfg, description_text="Must be authorized to work in the US. " + "Work. " * 80)
-    with session_scope(cfg.db_path) as session:
-        job = session.get(Job, job_id)
-        codes = deterministic.evaluate(job, job.company, {"profiles": {}, "global": {}}).codes
-        assert codes == ["auth_required"]
+def test_stage_one_drops_an_onsite_job_elsewhere(cfg) -> None:
+    job_id = _job(cfg, remote_type="onsite", country="DE", location_raw="Berlin, Germany")
+    assert _codes(cfg, job_id) == ["location_mismatch"]
+
+
+def test_nothing_picked_drops_nothing_on_location(cfg) -> None:
+    job_id = _job(cfg, description_text="Must be based in the US. " + "Work. " * 80)
+    assert _codes(cfg, job_id, {"profiles": {}, "global": {}}) == []
 
 
 def test_the_gate_reading_is_stored_and_drops_the_job_at_once(cfg, tmp_path) -> None:
@@ -178,20 +151,20 @@ def test_the_gate_reading_is_stored_and_drops_the_job_at_once(cfg, tmp_path) -> 
     path = tmp_path / "v.json"
     path.write_text(json.dumps([{
         "job_id": job_id, "score": 0.9, "reasoning": "strong",
-        "work_authorization_required": ["United States"], "visa_sponsorship": "unstated",
+        loc.GATE_FIELD: ["United States"],
     }]))
 
     runner.ingest(cfg, path)
 
     with session_scope(cfg.db_path) as session:
         job = session.get(Job, job_id)
-        assert job.work_auth_required == ["US"] and job.auth_checked_at is not None
+        assert job.residency_required == ["US"] and job.residency_checked_at is not None
         score = session.scalars(select(Score).where(Score.job_id == job_id)).one()
         assert score.deterministic_pass is False
-        assert "auth_required" in score.deterministic_notes["codes"]
+        assert "residency_required" in score.deterministic_notes["codes"]
 
 
-def test_a_gate_verdict_without_the_fields_still_marks_the_job_read(cfg, tmp_path) -> None:
+def test_a_gate_verdict_without_the_field_still_marks_the_job_read(cfg, tmp_path) -> None:
     _write_rules(cfg)
     job_id = _job(cfg)
     runner.run_deterministic(cfg)
@@ -199,7 +172,7 @@ def test_a_gate_verdict_without_the_fields_still_marks_the_job_read(cfg, tmp_pat
     path.write_text(json.dumps([{"job_id": job_id, "score": 0.9, "reasoning": "ok"}]))
     runner.ingest(cfg, path)
     with session_scope(cfg.db_path) as session:
-        assert session.get(Job, job_id).auth_checked_at is not None
+        assert session.get(Job, job_id).residency_checked_at is not None
 
 
 def test_a_high_scorer_read_before_this_existed_is_read_once_more(cfg, tmp_path) -> None:
@@ -217,11 +190,11 @@ def test_a_high_scorer_read_before_this_existed_is_read_once_more(cfg, tmp_path)
     assert ids == [high]
 
 
-def test_the_gate_prompt_states_the_ticks_and_asks_for_the_fields(cfg) -> None:
+def test_the_gate_prompt_asks_for_the_field_and_not_to_score_on_location(cfg) -> None:
     text = runner._prompt_text(cfg, RULES, "global_remote", "CANDIDATE")
-    assert "authorized to work in: Turkey" in text
-    assert "need visa sponsorship" in text
-    assert '"work_authorization_required"' in text and '"visa_sponsorship"' in text
+    assert f'"{loc.GATE_FIELD}"' in text
+    assert "never lower a score for where a job is" in text
+    assert "sponsorship" not in text
 
 
 def test_emit_hands_thin_jobs_to_the_fetcher_before_building_records(cfg, tmp_path) -> None:
