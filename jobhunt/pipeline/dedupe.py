@@ -17,7 +17,7 @@ import dataclasses
 import datetime as dt
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Iterator
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +26,17 @@ from jobhunt.db.models import Company, Job
 from jobhunt.pipeline.simhash import DEFAULT_MAX_DISTANCE, from_hex, hamming
 
 _CITY_TOKEN = re.compile(r"[a-z0-9]+")
+
+# Most ids one IN clause carries. SQLite caps bound variables per statement
+# (999 on older builds, 32766 on newer), and a source that touches a big
+# slice of the corpus would otherwise fail with "too many SQL variables".
+IN_BATCH = 900
+
+
+def _batches(ids: Collection[int]) -> Iterator[list[int]]:
+    ordered = sorted(ids)
+    for start in range(0, len(ordered), IN_BATCH):
+        yield ordered[start : start + IN_BATCH]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -144,18 +155,27 @@ def records_from_db(session: Session, only_ids: list[int] | None = None) -> list
     Scoped to the companies touched by the given jobs, because a new job can only
     ever join a cluster of jobs at the same company. Clustering the whole table on
     every sync would be quadratic in the corpus for no gain.
+
+    `only_ids=None` loads every job; an empty list loads none, since a source
+    that fetched nothing touched no company.
     """
     stmt = select(Job, Company).join(Company, Job.company_id == Company.id, isouter=True)
-    if only_ids:
-        company_ids = session.scalars(
-            select(Job.company_id).where(Job.id.in_(only_ids), Job.company_id.is_not(None))
-        ).all()
-        if not company_ids:
-            return []
-        stmt = stmt.where(Job.company_id.in_(set(company_ids)))
+    if only_ids is None:
+        rows = session.execute(stmt).all()
+    else:
+        company_ids: set[int] = set()
+        for batch in _batches(set(only_ids)):
+            company_ids.update(
+                session.scalars(
+                    select(Job.company_id).where(Job.id.in_(batch), Job.company_id.is_not(None))
+                ).all()
+            )
+        rows = []
+        for batch in _batches(company_ids):
+            rows.extend(session.execute(stmt.where(Job.company_id.in_(batch))).all())
 
     records = []
-    for job, company in session.execute(stmt).all():
+    for job, company in rows:
         key = (company.domain or company.normalized_name) if company else f"__job{job.id}"
         records.append(
             DedupeRecord(
@@ -180,7 +200,9 @@ def apply_clustering(session: Session, touched_ids: list[int] | None = None) -> 
         return 0
     assignments = cluster(records)
     changed = 0
-    jobs = {j.id: j for j in session.scalars(select(Job).where(Job.id.in_(assignments))).all()}
+    jobs: dict[int, Job] = {}
+    for batch in _batches(assignments):
+        jobs.update((j.id, j) for j in session.scalars(select(Job).where(Job.id.in_(batch))))
     for job_id, head_id in assignments.items():
         job = jobs.get(job_id)
         if job is not None and job.canonical_job_id != head_id:

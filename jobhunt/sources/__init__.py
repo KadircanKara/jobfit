@@ -37,7 +37,9 @@ REGISTRY: dict[str, type] = {
     WorkableSearchAdapter.source_id: WorkableSearchAdapter,
     LinkedInAdapter.source_id: LinkedInAdapter,
     KariyerNetAdapter.source_id: KariyerNetAdapter,
-    CareerjetAdapter.source_id: CareerjetAdapter,
+    # CareerjetAdapter is kept but not registered: it needs CAREERJET_API_KEY,
+    # and with none set every run reported it as unreachable. Add it back here
+    # once a key is in .env.
 }
 
 __all__ = [

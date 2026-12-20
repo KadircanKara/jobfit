@@ -57,14 +57,6 @@ class Preferences:
     # again after the field is cleared. Only the browser writes these; the
     # wizard neither shows nor asks about them.
     title_groups: dict[str, list[str]] = dataclasses.field(default_factory=dict)
-    # Which of `locations` the candidate may already work in, by the name typed
-    # there. A posting that demands authorization somewhere else is dropped;
-    # see rank/authorization.py. Always a subset of `locations`.
-    work_authorization: list[str] = dataclasses.field(default_factory=list)
-    # Whether the candidate needs a visa sponsored wherever they are not
-    # authorized. On, a posting that refuses sponsorship in such a country is
-    # dropped; off, "no sponsorship" is no reason to drop anything.
-    sponsorship_required: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -95,8 +87,6 @@ class Preferences:
             ("titles", show(self.titles)),
             ("locations", show(self.locations)),
             ("work model", show(self.work_model)),
-            ("work authorization", show(self.work_authorization)),
-            ("visa sponsorship required", "yes" if self.sponsorship_required else "no"),
             ("job types", show(self.job_types)),
             ("experience", experience),
             ("min salary", salary),
@@ -154,7 +144,7 @@ def apply_updates(prefs: Preferences, updates: dict[str, str]) -> Preferences:
     known = {
         "titles", "locations", "work_model", "job_types", "experience",
         "experience_max", "min_salary", "currency", "include_unstated_salary",
-        "max_age_days", "top_n", "work_authorization", "sponsorship_required",
+        "max_age_days", "top_n",
     }
     for key, raw in updates.items():
         if key not in known:
@@ -186,16 +176,10 @@ def apply_updates(prefs: Preferences, updates: dict[str, str]) -> Preferences:
             prefs.currency = "USD" if blank else value.upper()[:4]
         elif key == "include_unstated_salary":
             prefs.include_unstated_salary = value.lower() not in ("false", "no", "0")
-        elif key == "work_authorization":
-            prefs.work_authorization = [] if blank else _split(value)
-        elif key == "sponsorship_required":
-            prefs.sponsorship_required = value.lower() in ("true", "yes", "1", "on")
         elif key == "max_age_days":
             prefs.max_age_days = int(_number(value))
         elif key == "top_n":
             prefs.top_n = max(1, int(_number(value)))
-
-    prefs.work_authorization = _within_locations(prefs.work_authorization, prefs.locations)
 
     if prefs.experience_min and prefs.experience_max:
         if SENIORITY_ORDER.index(prefs.experience_min) > SENIORITY_ORDER.index(prefs.experience_max):
@@ -204,16 +188,6 @@ def apply_updates(prefs: Preferences, updates: dict[str, str]) -> Preferences:
             )
 
     return prefs
-
-
-def _within_locations(ticked: list[str], locations: list[str]) -> list[str]:
-    """The ticked places that are still locations, in the locations' order.
-
-    A place removed from Locations takes its tick with it, and a tick for a
-    place never listed is not a claim anyone made, so both are dropped.
-    """
-    wanted = {name.strip().lower() for name in ticked}
-    return [name for name in locations if name.strip().lower() in wanted]
 
 
 def _number(value: str) -> float:
@@ -379,7 +353,7 @@ def _level_in_range(level: str, floor: str, ceiling: str) -> bool:
 
 def to_filters(prefs: Preferences, markets: tuple[str, ...] = DEFAULT_MARKETS) -> dict[str, Any]:
     """The managed block: exactly the keys this module owns, and nothing else."""
-    codes, worldwide = regions.resolve(prefs.locations)
+    codes, _ = regions.resolve(prefs.locations)
 
     profiles: dict[str, Any] = {}
     for market in markets:
@@ -389,10 +363,6 @@ def to_filters(prefs: Preferences, markets: tuple[str, ...] = DEFAULT_MARKETS) -
             hard_requires["remote_type"] = list(prefs.work_model)
         if prefs.job_types:
             hard_requires["employment_type"] = list(prefs.job_types)
-        # tr_local is Turkey by definition; overriding its country with a global
-        # location preference would empty the market.
-        if codes and market != "tr_local":
-            hard_requires["country"] = codes
         if hard_requires:
             rules["hard_requires"] = hard_requires
         if prefs.experience_min:
@@ -405,8 +375,6 @@ def to_filters(prefs: Preferences, markets: tuple[str, ...] = DEFAULT_MARKETS) -
                 "currency": prefs.currency,
                 "include_unstated": prefs.include_unstated_salary,
             }
-        if worldwide:
-            rules["allow_worldwide"] = True
         if rules:
             profiles[market] = rules
 
@@ -414,15 +382,12 @@ def to_filters(prefs: Preferences, markets: tuple[str, ...] = DEFAULT_MARKETS) -
         "require_titles_regex": title_patterns_for(prefs),
         "max_age_days": prefs.max_age_days,
     }
-    # Omitted when empty or off: a key written either way
-    # would change the fingerprint of every existing file and re-rank the corpus.
-    authorized, anywhere = regions.resolve(prefs.work_authorization)
-    if authorized:
-        global_rules["work_authorization"] = authorized
-    if anywhere:
-        global_rules["authorized_anywhere"] = True
-    if prefs.sponsorship_required:
-        global_rules["sponsorship_required"] = True
+    # The countries every job is screened against; see rank/location.py.
+    # Omitted when none are picked: a key written either way would change the
+    # fingerprint of every existing file and re-rank the corpus. "Worldwide"
+    # adds no country, and on its own leaves the screen off.
+    if codes:
+        global_rules["location_countries"] = codes
 
     return {
         "profiles": profiles,
@@ -533,9 +498,10 @@ def save(config: Config, prefs: Preferences) -> pathlib.Path:
     # earlier build wrote: every run now searches every source, and nothing
     # reads it.
     document.setdefault("global", {}).pop("sources", None)
-    # `remote_from_location` is a rule an earlier build wrote and nothing reads.
+    # Rules earlier builds wrote and nothing reads, and `location_countries`,
+    # which `update` below only re-adds while locations are picked.
     for key in ("work_authorization", "authorized_anywhere", "sponsorship_required",
-                "remote_from_location"):
+                "remote_from_location", "location_countries"):
         document["global"].pop(key, None)
     # A retired market's profile would otherwise sit in the file forever, and
     # its gate prompt no longer ships.

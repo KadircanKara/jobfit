@@ -1,0 +1,189 @@
+---
+import { Pause, Play } from "@lucide/astro";
+
+interface Props {
+  /** Extra class on the figure, for the page's own placement. */
+  class?: string;
+  /** Show the honesty caption under the frame. */
+  caption?: boolean;
+  /** Load at once rather than when it nears the viewport (the hero). */
+  eager?: boolean;
+}
+
+const { class: className, caption = true, eager = false } = Astro.props;
+const modes = ["dark", "light"] as const;
+---
+
+<figure class:list={["shot", className]} data-shot data-eager={eager ? "" : undefined}>
+  <div class="shot-frame">
+    {
+      modes.map((mode) => (
+        <video
+          class="shot-video"
+          data-mode={mode}
+          muted
+          loop
+          playsinline
+          preload="none"
+          poster={`/media/hero-${mode}-poster.webp`}
+          aria-label="Jobhunt running a search: four phases fill in, then three jobs from the shortlist are tailored"
+        >
+          <source data-src={`/media/hero-${mode}.webm`} type="video/webm" />
+          <source data-src={`/media/hero-${mode}.mp4`} type="video/mp4" />
+        </video>
+      ))
+    }
+    <button class="shot-toggle" type="button" data-shot-toggle aria-label="Pause video">
+      <Pause class="when-playing" aria-hidden="true" />
+      <Play class="when-paused" aria-hidden="true" />
+    </button>
+  </div>
+  {caption && <figcaption class="shot-caption">Recorded from the app, running on demo data.</figcaption>}
+</figure>
+
+<style>
+  .shot {
+    margin: 0;
+  }
+
+  .shot-frame {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-xl);
+    background: var(--surface);
+    box-shadow: var(--shot-shadow);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .shot-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+  }
+
+  :global(:root[data-mode="light"]) .shot-video[data-mode="dark"],
+  :global(:root[data-mode="dark"]) .shot-video[data-mode="light"],
+  :global(:root:not([data-mode])) .shot-video[data-mode="light"] {
+    display: none;
+  }
+
+  .shot-toggle {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    color: var(--text-2);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 160ms, color 120ms, background 120ms;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .shot-frame:hover .shot-toggle,
+  .shot-toggle:focus-visible,
+  .shot[data-paused] .shot-toggle {
+    opacity: 1;
+  }
+
+  .shot-toggle:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .shot-toggle :global(svg) {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.8;
+  }
+
+  .shot-toggle :global(.when-paused),
+  .shot[data-paused] .shot-toggle :global(.when-playing) {
+    display: none;
+  }
+
+  .shot[data-paused] .shot-toggle :global(.when-paused) {
+    display: block;
+  }
+
+  .shot-caption {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  @media (hover: none) {
+    .shot-toggle {
+      opacity: 1;
+    }
+  }
+</style>
+
+<script>
+  // Only the video for the current colour mode loads and plays, and only while
+  // it is on screen. A visitor who asked for reduced motion gets the poster and
+  // a play button instead of autoplay.
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  document.querySelectorAll<HTMLElement>("[data-shot]").forEach((shot) => {
+    const videos = Array.from(shot.querySelectorAll<HTMLVideoElement>("video"));
+    const toggle = shot.querySelector<HTMLButtonElement>("[data-shot-toggle]")!;
+    let visible = false;
+    let userPaused = reduce;
+
+    const current = () =>
+      videos.find((v) => v.dataset.mode === (document.documentElement.dataset.mode ?? "dark")) ?? videos[0];
+
+    const load = (video: HTMLVideoElement) => {
+      if (video.dataset.loaded) return;
+      video.querySelectorAll<HTMLSourceElement>("source").forEach((s) => (s.src = s.dataset.src!));
+      video.dataset.loaded = "1";
+      video.load();
+    };
+
+    const sync = () => {
+      const active = current();
+      videos.forEach((v) => v !== active && v.pause());
+      if (visible || shot.hasAttribute("data-eager")) load(active);
+      if (visible && !userPaused) {
+        active.play().catch(() => {
+          userPaused = true;
+          render();
+        });
+      } else {
+        active.pause();
+      }
+      render();
+    };
+
+    const render = () => {
+      shot.toggleAttribute("data-paused", userPaused);
+      toggle.setAttribute("aria-label", userPaused ? "Play video" : "Pause video");
+    };
+
+    toggle.addEventListener("click", () => {
+      userPaused = !userPaused;
+      sync();
+    });
+
+    new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        sync();
+      },
+      { rootMargin: "200px 0px" },
+    ).observe(shot);
+
+    window.addEventListener("modechange", sync);
+    sync();
+  });
+</script>

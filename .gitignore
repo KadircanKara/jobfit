@@ -9,8 +9,11 @@ CLAUDE.md
 *.db-journal
 *.db-wal
 
-# fetched payloads and probe artifacts
-data/
+# fetched payloads and probe artifacts. Anchored: site/src/data/ is source.
+/data/
+
+# macOS
+.DS_Store
 
 # python
 .venv/
@@ -36,3 +39,11 @@ ui/tsconfig.tsbuildinfo
 
 # Claude Code session pointer, local only
 session_id.txt
+
+# marketing site
+site/node_modules/
+site/dist/
+site/.astro/
+
+# demo recorder (scripts/demo/record.mjs)
+scripts/demo/node_modules/

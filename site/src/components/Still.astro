@@ -1,0 +1,85 @@
+---
+// A screenshot of the app in both colour modes; the page shows the one that
+// matches its own. Stills are recorded from the demo dataset.
+interface Props {
+  name: string;
+  alt: string;
+  caption?: string;
+  class?: string;
+  /** Crop to a band of the screen instead of the whole 16:10 frame. */
+  ratio?: string;
+  position?: string;
+  /** On phones, keep the image legible and let it pan sideways instead. */
+  pan?: boolean;
+  /** Intrinsic size of the image files. */
+  width?: number;
+  height?: number;
+}
+
+const {
+  name,
+  alt,
+  caption,
+  class: className,
+  width = 2560,
+  height = 1600,
+  ratio = `${width} / ${height}`,
+  position = "top left",
+  pan = false,
+} = Astro.props;
+---
+
+<figure class:list={["still", className, { pan }]} style={`--ratio: ${ratio}; --pos: ${position}`}>
+  <div class="still-frame">
+    <img src={`/media/stills/${name}-dark.webp`} data-mode="dark" alt={alt} loading="lazy" decoding="async" width={width} height={height} />
+    <img src={`/media/stills/${name}-light.webp`} data-mode="light" alt={alt} loading="lazy" decoding="async" width={width} height={height} />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .still {
+    margin: 0;
+  }
+
+  .still-frame {
+    aspect-ratio: var(--ratio);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-xl);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--pos);
+  }
+
+  :global(:root[data-mode="light"]) img[data-mode="dark"],
+  :global(:root[data-mode="dark"]) img[data-mode="light"],
+  :global(:root:not([data-mode])) img[data-mode="light"] {
+    display: none;
+  }
+
+  @media (max-width: 700px) {
+    .pan .still-frame {
+      aspect-ratio: auto;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+    }
+
+    .pan img {
+      width: 760px;
+      max-width: none;
+      height: auto;
+    }
+  }
+
+  figcaption {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+</style>

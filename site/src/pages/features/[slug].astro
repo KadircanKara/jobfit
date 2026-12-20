@@ -1,0 +1,299 @@
+---
+import { ArrowRight } from "@lucide/astro";
+import Base from "../../layouts/Base.astro";
+import Pipeline from "../../components/Pipeline.astro";
+import Still from "../../components/Still.astro";
+import FeatureIcon from "../../components/FeatureIcon.astro";
+import Closing from "../../components/Closing.astro";
+import { features, product, sources } from "../../data/site";
+import { featurePages } from "../../data/feature-pages";
+
+export function getStaticPaths() {
+  return features.map((f) => ({ params: { slug: f.slug } }));
+}
+
+const { slug } = Astro.params;
+const feature = features.find((f) => f.slug === slug)!;
+const page = featurePages[slug!];
+const others = features.filter((f) => f.slug !== slug);
+
+const kinds = [...new Set(sources.map((s) => s.kind))];
+---
+
+<Base title={feature.name} description={page.lead}>
+  <section class="hero">
+    <div class="page hero-copy">
+      <h1 class="display">{page.title}</h1>
+      <p class="lead">{page.lead}</p>
+      <div class="actions">
+        <a class="btn lg" href={product.appHref}>
+          Get started
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+    <div class="page figure">
+      {page.figure.kind === "pipeline" && <Pipeline />}
+      {
+        page.figure.kind === "review" && (
+          <Still
+            name="findings-crop"
+            pan
+          pan
+            width={2040}
+            height={620}
+            alt="A tailored CV for Bramble AI, approved after two rounds at fit 0.84, with the reviewer's finding: a claim about Terraform that is not in the master CV."
+            caption="Recorded from the app, on demo data. The reviewer caught an invented Terraform claim in round 1; round 2 removed it."
+          />
+        )
+      }
+      {
+        page.figure.kind === "still" && (
+          <Still name={page.figure.name} alt={page.figure.alt} caption="Recorded from the app, on demo data." />
+        )
+      }
+    </div>
+  </section>
+
+  <section class="section points" aria-labelledby="points-title">
+    <div class="page">
+      <h2 class="sr-only" id="points-title">How it works</h2>
+      <dl class="rows">
+        {
+          page.points.map((p) => (
+            <div class="row" data-reveal>
+              <dt class="subtitle">{p.title}</dt>
+              <dd class="body-2">{p.body}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  {
+    page.extra === "sources" && (
+      <section class="section sources" aria-labelledby="sources-title">
+        <div class="page">
+          <h2 class="title" id="sources-title" data-reveal>
+            Every source, today
+          </h2>
+          <div class="kinds" data-reveal>
+            {kinds.map((kind) => (
+              <div class="kind">
+                <p class="kind-name">{kind}</p>
+                <ul role="list">
+                  {sources
+                    .filter((s) => s.kind === kind)
+                    .map((s) => (
+                      <li>{s.name}</li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  {
+    page.still && (
+      <section class="section second" aria-label={page.still.caption}>
+        <div class="page" data-reveal>
+          <Still name={page.still.name} alt={page.still.alt} caption={page.still.caption} />
+        </div>
+      </section>
+    )
+  }
+
+  <section class="section others" aria-labelledby="others-title">
+    <div class="page">
+      <h2 class="title" id="others-title" data-reveal>More of the app</h2>
+      <ul class="other-list" role="list" data-reveal>
+        {
+          others.map((f) => (
+            <li>
+              <a class="other" href={`/features/${f.slug}/`}>
+                <span class="other-icon" aria-hidden="true">
+                  <FeatureIcon name={f.icon} />
+                </span>
+                <span class="other-name">{f.name}</span>
+                <span class="other-blurb">{f.blurb}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <Closing />
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(56px, 8vw, 104px);
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 22px;
+  }
+
+  .hero-copy .display {
+    max-width: 18ch;
+    font-size: clamp(2.375rem, 1.6rem + 3vw, 3.75rem);
+  }
+
+  .hero-copy .actions {
+    margin-top: 8px;
+  }
+
+  .figure {
+    margin-top: clamp(48px, 7vw, 72px);
+  }
+
+  .points {
+    padding-bottom: 0;
+  }
+
+  .rows {
+    margin: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .row {
+    display: grid;
+    gap: 8px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  dd {
+    margin: 0;
+    max-width: 62ch;
+    font-size: 16px;
+  }
+
+  @media (min-width: 900px) {
+    .row {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 48px;
+    }
+  }
+
+  .sources .title {
+    margin-bottom: 32px;
+  }
+
+  .kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .kind {
+    padding: 18px 20px 22px;
+    border-right: 1px solid var(--border);
+    margin-right: -1px;
+  }
+
+  .kind-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-3);
+    margin-bottom: 12px;
+  }
+
+  .kind ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-weight: 500;
+  }
+
+  .second {
+    padding-bottom: 0;
+  }
+
+  .others .title {
+    margin-bottom: 28px;
+  }
+
+  .other-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+  }
+
+  .other {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 2px;
+    padding: 20px 16px 20px 0;
+    border-bottom: 1px solid var(--border);
+    transition: background 120ms;
+  }
+
+  .other-list li:nth-child(even) .other {
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+  }
+
+  .other:hover {
+    background: var(--surface-2);
+  }
+
+  .other-icon {
+    grid-row: span 2;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r);
+    background: var(--sunk);
+    color: var(--text-2);
+  }
+
+  .other:hover .other-icon {
+    color: var(--accent-text);
+  }
+
+  .other-icon :global(svg) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.6;
+  }
+
+  .other-name {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .other-blurb {
+    color: var(--text-2);
+    font-size: 14px;
+  }
+
+  @media (max-width: 700px) {
+    .other-list {
+      grid-template-columns: 1fr;
+    }
+
+    .other-list li:nth-child(even) .other {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+</style>

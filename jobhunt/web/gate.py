@@ -19,6 +19,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jobhunt.config import Config
+from jobhunt.rank import location
 from jobhunt.web import agent
 
 DEFAULT_TIMEOUT = 300.0
@@ -123,10 +124,9 @@ def _valid(verdicts: list[Any]) -> list[dict[str, Any]]:
                 "score": score,
                 "reasoning": str(verdict.get("reasoning", "")).strip(),
                 "red_flags": list(verdict.get("red_flags") or []),
-                # Passed through as given: `authorization.from_gate` is what
+                # Passed through as given: `location.from_gate` is what
                 # decides which values mean anything.
-                "work_authorization_required": verdict.get("work_authorization_required"),
-                "visa_sponsorship": verdict.get("visa_sponsorship"),
+                location.GATE_FIELD: verdict.get(location.GATE_FIELD),
             }
         )
     return out

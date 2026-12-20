@@ -1,0 +1,21 @@
+---
+import { Radar, ListFilter, FileCheck, FileText, Send } from "@lucide/astro";
+import type { Feature } from "../data/site";
+
+interface Props {
+  name: Feature["icon"];
+  class?: string;
+}
+
+const icons = {
+  radar: Radar,
+  "list-filter": ListFilter,
+  "file-check": FileCheck,
+  "file-text": FileText,
+  send: Send,
+};
+const { name, class: className } = Astro.props;
+const Icon = icons[name];
+---
+
+<Icon class={className} aria-hidden="true" />

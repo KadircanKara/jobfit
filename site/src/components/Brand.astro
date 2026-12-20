@@ -1,0 +1,37 @@
+---
+import { Activity } from "@lucide/astro";
+import { product } from "../data/site";
+---
+
+<a class="brand" href="/" aria-label={`${product.name}, home`}>
+  <span class="brand-mark" aria-hidden="true"><Activity /></span>
+  <span class="brand-name">{product.name}</span>
+</a>
+
+<style>
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+  }
+
+  .brand-mark :global(svg) {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2.2;
+  }
+</style>

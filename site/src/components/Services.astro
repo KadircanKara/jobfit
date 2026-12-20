@@ -1,0 +1,80 @@
+---
+import { services, sources } from "../data/site";
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<section class:list={["services section", className]} aria-labelledby="services-title">
+  <div class="page layout">
+    <div class="head" data-reveal>
+      <h2 class="title" id="services-title">What it connects to</h2>
+      <p class="lead">
+        {sources.length} job sources, and a handful of services for the work around them. The model steps run through
+        the Claude Code CLI, so there is no API key to manage.
+      </p>
+    </div>
+    <dl class="list" data-reveal>
+      {
+        services.map((s) => (
+          <div class="row">
+            <dt>{s.name}</dt>
+            <dd>{s.role}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>
+
+<style>
+  .layout {
+    display: grid;
+    gap: 40px;
+  }
+
+  .head {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+  }
+
+  .list {
+    margin: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 24px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  dt {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-2);
+  }
+
+  @media (min-width: 960px) {
+    .layout {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 64px;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+  }
+</style>

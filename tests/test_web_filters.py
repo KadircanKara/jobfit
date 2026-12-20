@@ -80,12 +80,8 @@ def test_an_empty_title_list_clears_the_rule_rather_than_matching_nothing():
     assert prefs.titles == []
 
 
-def test_authorization_settings_are_passed_through():
+def test_authorization_settings_from_an_old_page_are_ignored():
     updates = webfilters._updates_from(
-        {"work_authorization": ["Turkey", "turkey"], "sponsorship_required": True}
+        {"work_authorization": ["Turkey"], "sponsorship_required": True}
     )
-    assert updates == {"work_authorization": "Turkey", "sponsorship_required": "True"}
-    prefs = webfilters.apply(
-        Preferences(locations=["Turkey"]), {"work_authorization": ["Turkey"], "sponsorship_required": True}
-    )
-    assert prefs.work_authorization == ["Turkey"] and prefs.sponsorship_required is True
+    assert updates == {}

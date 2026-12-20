@@ -145,28 +145,29 @@ def test_preferences_become_the_expected_rules() -> None:
     filters = preferences.to_filters(prefs, markets=("global_remote",))
     profile = filters["profiles"]["global_remote"]
     assert profile["hard_requires"] == {
-        "remote_type": ["remote"], "employment_type": ["full_time"], "country": ["DE", "TR"],
+        "remote_type": ["remote"], "employment_type": ["full_time"],
     }
+    assert filters["global"]["location_countries"] == ["DE", "TR"]
     assert profile["seniority_min"] == "senior"
     assert profile["salary"]["min_annual"] == 90000
     assert profile["salary"]["currency"] == "EUR"
     assert filters["digest"]["limit"] == 10
 
 
-def test_worldwide_becomes_an_allowance_not_a_country(cfg) -> None:
-    prefs = Preferences(locations=["remote worldwide", "Turkey"])
-    profile = preferences.to_filters(prefs, markets=("global_remote",))["profiles"]["global_remote"]
-    assert profile["hard_requires"]["country"] == ["TR"]
-    assert profile["allow_worldwide"] is True
+def test_worldwide_adds_no_country(cfg) -> None:
+    filters = preferences.to_filters(Preferences(locations=["remote worldwide", "Turkey"]))
+    assert filters["global"]["location_countries"] == ["TR"]
+    alone = preferences.to_filters(Preferences(locations=["worldwide"]))
+    assert "location_countries" not in alone["global"]
 
 
-def test_the_turkey_market_keeps_its_own_country(cfg) -> None:
-    """tr_local is Turkey by definition. Overriding it with a global location
-    preference would empty the market."""
-    prefs = Preferences(locations=["Germany"])
-    filters = preferences.to_filters(prefs, markets=("global_remote", "tr_local"))
-    assert "country" not in filters["profiles"].get("tr_local", {}).get("hard_requires", {})
-    assert filters["profiles"]["global_remote"]["hard_requires"]["country"] == ["DE"]
+def test_locations_never_become_a_per_market_country_rule(cfg) -> None:
+    """Locations are screened once, globally, by rank/location.py. A country
+    in hard_requires would also drop remote jobs on their head office."""
+    filters = preferences.to_filters(Preferences(locations=["Germany"]))
+    for profile in filters["profiles"].values():
+        assert "country" not in profile.get("hard_requires", {})
+        assert "allow_worldwide" not in profile
 
 
 # --- the file -----------------------------------------------------------------
@@ -523,48 +524,34 @@ def test_seeding_never_touches_a_profile_that_already_exists(cfg) -> None:
     assert "llm_gate_prompt" not in document["profiles"]["yc"]
 
 
-# --- work authorization -------------------------------------------------------
+# --- location screening -------------------------------------------------------
 
 
-def test_authorization_is_off_by_default(cfg) -> None:
+def test_no_locations_means_no_location_rule(cfg) -> None:
     prefs, _ = preferences.load(cfg)
-    assert prefs.work_authorization == [] and prefs.sponsorship_required is False
-    rules = preferences.to_filters(prefs)["global"]
-    assert not {"work_authorization", "authorized_anywhere", "sponsorship_required"} & set(rules)
+    assert "location_countries" not in preferences.to_filters(prefs)["global"]
 
 
-def test_ticked_locations_become_country_codes(cfg) -> None:
-    set_prefs(cfg, locations="Turkey, United States", work_authorization="Turkey",
-              sponsorship_required="true")
-    prefs, document = preferences.load(cfg)
-    assert prefs.work_authorization == ["Turkey"]
-    assert document["global"]["work_authorization"] == ["TR"]
-    assert document["global"]["sponsorship_required"] is True
-
-
-def test_a_tick_follows_its_location_out(cfg) -> None:
-    set_prefs(cfg, locations="Turkey, Canada", work_authorization="Turkey, Canada")
-    prefs = set_prefs(cfg, locations="Turkey")
-    assert prefs.work_authorization == ["Turkey"]
-
-
-def test_a_tick_for_a_place_not_listed_is_dropped(cfg) -> None:
-    prefs = set_prefs(cfg, locations="Turkey", work_authorization="turkey, Germany")
-    assert prefs.work_authorization == ["Turkey"]
-
-
-def test_worldwide_ticked_means_authorized_anywhere(cfg) -> None:
-    set_prefs(cfg, locations="worldwide", work_authorization="worldwide")
+def test_clearing_locations_removes_the_rule_from_the_file(cfg) -> None:
+    set_prefs(cfg, locations="Turkey")
     _, document = preferences.load(cfg)
-    assert document["global"]["authorized_anywhere"] is True
-
-
-def test_clearing_the_ticks_removes_the_rules_from_the_file(cfg) -> None:
-    set_prefs(cfg, locations="Turkey", work_authorization="Turkey", sponsorship_required="true")
-    set_prefs(cfg, work_authorization="none", sponsorship_required="false")
+    assert document["global"]["location_countries"] == ["TR"]
+    set_prefs(cfg, locations="none")
     _, document = preferences.load(cfg)
-    assert "work_authorization" not in document["global"]
-    assert "sponsorship_required" not in document["global"]
+    assert "location_countries" not in document["global"]
+
+
+def test_authorization_rules_an_earlier_build_wrote_are_removed(cfg) -> None:
+    path = preferences.filters_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump({
+        "global": {"work_authorization": ["TR"], "sponsorship_required": True},
+        preferences.MANAGED_KEY: {"locations": ["Turkey"], "work_authorization": ["Turkey"]},
+    }))
+    set_prefs(cfg, locations="Turkey")
+    _, document = preferences.load(cfg)
+    assert not {"work_authorization", "sponsorship_required"} & set(document["global"])
+    assert "work_authorization" not in document[preferences.MANAGED_KEY]
 
 
 # --- files written before Upwork was removed -----------------------------------

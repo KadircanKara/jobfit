@@ -1,0 +1,297 @@
+---
+// The app's own pipeline strip, drawn here as a figure. It plays a run once
+// when it comes into view; without JavaScript, or with reduced motion, it
+// shows the finished run.
+interface Props {
+  class?: string;
+  caption?: string;
+}
+
+const { class: className, caption = "An example run, on demo data." } = Astro.props;
+
+const cells = [
+  // The same numbers as the demo run in the hero video.
+  { phase: "Sync", value: "{jobs} jobs · {boards} boards", counts: { jobs: 2874, boards: 46 }, ms: 1500 },
+  { phase: "Rank", value: "{passed} of 2,461 passed", counts: { passed: 118 }, ms: 900 },
+  { phase: "Fit gate", value: "batch {batch} of 3", counts: { batch: 3 }, ms: 1300 },
+  { phase: "Shortlist", value: "{kept} jobs above the bar", counts: { kept: 12 }, ms: 700 },
+];
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+const finished = (c: (typeof cells)[number]) =>
+  c.value.replace(/\{(\w+)\}/g, (_, k: string) => fmt((c.counts as Record<string, number>)[k]));
+---
+
+<figure class:list={["pipeline", className]} data-pipeline>
+  <ol class="cells" role="list">
+    {
+      cells.map((c) => (
+        <li
+          class="cell"
+          data-state="done"
+          data-template={c.value}
+          data-counts={JSON.stringify(c.counts)}
+          data-ms={c.ms}
+        >
+          <div class="cell-head">
+            <span class="ring" aria-hidden="true">
+              <svg viewBox="0 0 18 18">
+                <circle class="ring-track" cx="9" cy="9" r="7.25" />
+                <circle class="ring-arc" cx="9" cy="9" r="7.25" />
+                <circle class="ring-fill" cx="9" cy="9" r="8" />
+                <path class="ring-check" d="M5.6 9.2l2.2 2.2 4.6-4.8" />
+              </svg>
+            </span>
+            <span class="cell-phase">{c.phase}</span>
+            <span class="cell-state">Done</span>
+          </div>
+          <p class="cell-value">{finished(c)}</p>
+          <span class="bar" aria-hidden="true"><i /></span>
+        </li>
+      ))
+    }
+  </ol>
+  {caption && <figcaption class="pipeline-caption">{caption}</figcaption>}
+</figure>
+
+<style>
+  .pipeline {
+    margin: 0;
+  }
+
+  .cells {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .cell {
+    display: grid;
+    gap: 10px;
+    padding: 16px 18px 18px;
+    min-width: 0;
+  }
+
+  .cell + .cell {
+    border-left: 1px solid var(--border);
+  }
+
+  .cell-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+  }
+
+  .cell-phase {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .cell-state {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+
+  .cell[data-state="active"] .cell-state {
+    color: var(--accent-text);
+  }
+
+  .cell[data-state="done"] .cell-state {
+    color: var(--ok-text);
+  }
+
+  .cell-value {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cell[data-state="pending"] .cell-value {
+    color: var(--text-3);
+  }
+
+  .ring svg {
+    width: 18px;
+    height: 18px;
+    overflow: visible;
+  }
+
+  .ring circle {
+    fill: none;
+    stroke-width: 1.5;
+  }
+
+  .ring-track {
+    stroke: var(--border-2);
+  }
+
+  .ring-arc {
+    stroke: var(--accent);
+    stroke-dasharray: 12 40;
+    stroke-linecap: round;
+    transform-origin: 9px 9px;
+    opacity: 0;
+  }
+
+  .ring-fill {
+    fill: var(--ok) !important;
+    stroke: none;
+    opacity: 0;
+    transform-origin: 9px 9px;
+  }
+
+  .ring-check {
+    fill: none;
+    stroke: var(--on-accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+
+  .cell[data-state="active"] .ring-arc {
+    opacity: 1;
+    animation: spin 900ms linear infinite;
+  }
+
+  .cell[data-state="done"] .ring-fill,
+  .cell[data-state="done"] .ring-check {
+    opacity: 1;
+  }
+
+  .cell[data-state="done"] .ring-fill {
+    animation: pop 260ms var(--ease);
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+
+  .bar {
+    display: block;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .bar i {
+    display: block;
+    height: 100%;
+    width: calc(var(--p, 1) * 100%);
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  .cell[data-state="done"] .bar i {
+    background: var(--ok);
+  }
+
+  .pipeline-caption {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  @media (max-width: 760px) {
+    .cells {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cell + .cell {
+      border-left: 0;
+    }
+
+    .cell:nth-child(even) {
+      border-left: 1px solid var(--border);
+    }
+
+    .cell:nth-child(n + 3) {
+      border-top: 1px solid var(--border);
+    }
+
+    .cell {
+      padding: 14px 14px 16px;
+    }
+
+    .cell-value {
+      white-space: normal;
+    }
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+  const ease = (t: number) => 1 - Math.pow(2, -10 * t);
+
+  const render = (cell: HTMLElement, t: number) => {
+    const counts = JSON.parse(cell.dataset.counts!) as Record<string, number>;
+    const text = cell.dataset.template!.replace(/\{(\w+)\}/g, (_, k: string) => fmt(counts[k] * ease(t)));
+    cell.querySelector(".cell-value")!.textContent = text;
+    cell.querySelector<HTMLElement>(".bar i")!.style.setProperty("--p", String(t));
+  };
+
+  const setState = (cell: HTMLElement, state: string) => {
+    cell.dataset.state = state;
+    cell.querySelector(".cell-state")!.textContent =
+      state === "done" ? "Done" : state === "active" ? "Running" : "Pending";
+  };
+
+  const play = async (cells: HTMLElement[]) => {
+    for (const cell of cells) {
+      setState(cell, "active");
+      const ms = Number(cell.dataset.ms);
+      const start = performance.now();
+      await new Promise<void>((done) => {
+        const frame = (now: number) => {
+          const t = Math.min(1, (now - start) / ms);
+          render(cell, t);
+          t < 1 ? requestAnimationFrame(frame) : done();
+        };
+        requestAnimationFrame(frame);
+      });
+      setState(cell, "done");
+    }
+  };
+
+  if (!reduce && "IntersectionObserver" in window) {
+    document.querySelectorAll<HTMLElement>("[data-pipeline]").forEach((fig) => {
+      const cells = Array.from(fig.querySelectorAll<HTMLElement>(".cell"));
+      cells.forEach((cell) => {
+        setState(cell, "pending");
+        render(cell, 0);
+      });
+      const io = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          io.disconnect();
+          play(cells);
+        },
+        { threshold: 0.6 },
+      );
+      io.observe(fig);
+    });
+  }
+</script>

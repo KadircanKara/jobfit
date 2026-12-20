@@ -34,8 +34,10 @@ One button runs the whole pipeline, with each step's progress live on screen:
    open; a closed one never reaches the list.
 
 Pause keeps what a run already fetched; Stop ends it. Filters (titles,
-locations, seniority, salary, work authorization and the rest) are set on the
-same page.
+locations, seniority, salary and the rest) are set on the same page. Locations
+screen jobs before any scoring: an on-site or hybrid job in a country not
+picked is dropped, and so is a remote job whose posting says applicants must be
+based in countries none of which are picked.
 
 ### Shortlist
 
@@ -66,9 +68,11 @@ Set `UNIPILE_DSN`, `UNIPILE_API_KEY` and `UNIPILE_ACCOUNT_ID` to enable it.
 
 ### Careerjet
 
-The Careerjet source searches Turkish job boards through Careerjet's API. It
-needs a free key from a [Careerjet publisher account](https://www.careerjet.com/partners/api):
-put it in `.env` as `CAREERJET_API_KEY`. `CAREERJET_USER_IP` can name your own
+The Careerjet source searches Turkish job boards through Careerjet's API. It is
+off by default because it needs a free key from a
+[Careerjet publisher account](https://www.careerjet.com/partners/api). To turn it
+on, put the key in `.env` as `CAREERJET_API_KEY` and add `CareerjetAdapter` back
+to `REGISTRY` in `jobhunt/sources/__init__.py`. `CAREERJET_USER_IP` can name your own
 address, which the API asks for; it defaults to `127.0.0.1`.
 
 ### Profile and templates

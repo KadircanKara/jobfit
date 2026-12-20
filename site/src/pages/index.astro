@@ -1,0 +1,160 @@
+---
+// Draft A, "the launch post": one narrow column that reads like a well-made
+// launch post, with the app video and the figures breaking out of it.
+import { ArrowRight } from "@lucide/astro";
+import Base from "../layouts/Base.astro";
+import ProductShot from "../components/ProductShot.astro";
+import Sources from "../components/Sources.astro";
+import Pipeline from "../components/Pipeline.astro";
+import Still from "../components/Still.astro";
+import Principles from "../components/Principles.astro";
+import Services from "../components/Services.astro";
+import Closing from "../components/Closing.astro";
+import { product, steps } from "../data/site";
+
+const [sync, rank, gate, shortlist, tailor, apply] = steps;
+---
+
+<Base variant="launch">
+  <section class="hero">
+    <div class="narrow hero-copy">
+      <h1 class="display">Fewer applications. Better ones.</h1>
+      <p class="lead">{product.description}</p>
+      <div class="actions">
+        <a class="btn lg" href={product.appHref}>
+          Get started
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </a>
+        <a class="btn lg secondary" href="#how">See how it works</a>
+      </div>
+    </div>
+    <div class="page hero-shot">
+      <ProductShot eager />
+    </div>
+  </section>
+
+  <div class="strip"><Sources /></div>
+
+  <section class="section how" id="how" aria-labelledby="how-title">
+    <div class="narrow prose" data-reveal>
+      <h2 class="title" id="how-title">How a run works</h2>
+      <p class="lead">
+        One button runs the whole pipeline, and every phase shows its progress as it happens. Pause keeps what a run
+        already fetched; Stop ends it and still leaves you a shortlist.
+      </p>
+    </div>
+
+    <div class="page figure" data-reveal>
+      <Pipeline />
+    </div>
+
+    <div class="narrow prose steps">
+      {
+        [sync, rank, gate, shortlist].map((s) => (
+          <div class="step" data-reveal>
+            <h3>
+              <span class="run-in">{s.phase}.</span> {s.title}
+            </h3>
+            <p>{s.body}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="page figure" data-reveal>
+      <Still
+        name="shortlist"
+        alt="The shortlist: jobs above the bar with their fit score, company, location and the gate's one-line reason"
+        caption="The shortlist, on demo data. Every job above the bar, with its fit score and the gate's reason."
+      />
+    </div>
+
+    <div class="narrow prose steps">
+      {
+        [tailor, apply].map((s) => (
+          <div class="step" data-reveal>
+            <h3>
+              <span class="run-in">{s.phase}.</span> {s.title}
+            </h3>
+            <p>{s.body}</p>
+          </div>
+        ))
+      }
+      <p class="more" data-reveal>
+        <a href="/features/tailoring/">How the reviewer checks a CV</a>
+      </p>
+    </div>
+  </section>
+
+  <Principles />
+  <Services />
+  <Closing />
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(56px, 9vw, 120px);
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 22px;
+  }
+
+  .hero-copy .actions {
+    margin-top: 8px;
+  }
+
+  .hero-shot {
+    width: min(1200px, 100% - 2 * var(--gutter));
+    margin-top: clamp(48px, 7vw, 80px);
+  }
+
+  .strip {
+    padding-block: clamp(64px, 8vw, 96px) 0;
+  }
+
+  .prose {
+    display: grid;
+    gap: 16px;
+  }
+
+  .figure {
+    margin-block: clamp(40px, 6vw, 64px);
+  }
+
+  .steps {
+    gap: 36px;
+  }
+
+  .step {
+    display: grid;
+    gap: 8px;
+  }
+
+  .step h3 {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.015em;
+    color: var(--text-2);
+  }
+
+  .run-in {
+    color: var(--text);
+  }
+
+  .step p {
+    color: var(--text-2);
+    font-size: 16px;
+  }
+
+  .more {
+    font-size: 15px;
+  }
+
+  .how {
+    border-top: 1px solid var(--border);
+    margin-top: clamp(64px, 8vw, 96px);
+  }
+</style>

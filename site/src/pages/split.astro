@@ -1,0 +1,360 @@
+---
+// Draft C, "split hero": copy and the action on the left, the app running on
+// the right and off the edge, then a run as a numbered timeline and an index
+// of every feature.
+import { ArrowRight } from "@lucide/astro";
+import Base from "../layouts/Base.astro";
+import ProductShot from "../components/ProductShot.astro";
+import Sources from "../components/Sources.astro";
+import FeatureIcon from "../components/FeatureIcon.astro";
+import Principles from "../components/Principles.astro";
+import Services from "../components/Services.astro";
+import Closing from "../components/Closing.astro";
+import { features, product, steps } from "../data/site";
+---
+
+<Base variant="split" title="Read the shortlist, not the job boards">
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <h1 class="display">Read the shortlist, not the job boards.</h1>
+        <p class="lead">
+          Jobhunt syncs thousands of company boards, ranks every opening against your rules, and has Claude score what
+          passes. You get a short list ranked by real fit, and a tailored CV for each job you pick.
+        </p>
+        <div class="actions">
+          <a class="btn lg" href={product.appHref}>
+            Get started
+            <ArrowRight class="arrow" aria-hidden="true" />
+          </a>
+          <a class="btn lg quiet" href="#how">How it works</a>
+        </div>
+      </div>
+      <div class="hero-shot">
+        <ProductShot eager caption={false} class="bleed" />
+      </div>
+    </div>
+    <p class="page caption hero-caption">Recorded from the app, running on demo data.</p>
+  </section>
+
+  <div class="strip"><Sources /></div>
+
+  <section class="section how" id="how" aria-labelledby="how-title">
+    <div class="page how-grid">
+      <div class="how-head" data-reveal>
+        <h2 class="title" id="how-title">A run, from start to sent</h2>
+        <p class="lead">
+          Four phases run on their own. The last two steps are yours: pick the jobs worth it, and send what you approve.
+        </p>
+        <a class="btn secondary" href={product.appHref}>Start your first run</a>
+      </div>
+      <ol class="timeline" role="list">
+        {
+          steps.map((s, i) => (
+            <li class="t-step" data-reveal data-yours={i >= 4 ? "" : undefined}>
+              <span class="t-num mono" aria-hidden="true">{i + 1}</span>
+              <div class="t-body">
+                <h3 class="t-phase subtitle">
+                  {s.phase}
+                  {i >= 4 && <span class="badge" data-tone="accent">You</span>}
+                </h3>
+                <p class="t-title">{s.title}</p>
+                <p class="body-2">{s.body}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section index" aria-labelledby="index-title">
+    <div class="page">
+      <div class="index-head" data-reveal>
+        <h2 class="title" id="index-title">Everything in the app</h2>
+      </div>
+      <ul class="rows" role="list" data-reveal>
+        {
+          features.map((f) => (
+            <li>
+              <a class="row" href={`/features/${f.slug}/`}>
+                <span class="row-icon" aria-hidden="true">
+                  <FeatureIcon name={f.icon} />
+                </span>
+                <span class="row-name">{f.name}</span>
+                <span class="row-blurb">{f.blurb}</span>
+                <ArrowRight class="row-arrow" aria-hidden="true" />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <Principles />
+  <Services />
+  <Closing />
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(48px, 7vw, 96px);
+    overflow-x: clip;
+  }
+
+  .hero-copy .display {
+    font-size: clamp(2.5rem, 1.6rem + 3vw, 3.75rem);
+  }
+
+  /* The copy sits in the page's left columns; the shot starts at the page's
+     seventh column and runs past the viewport's right edge. */
+  .hero-grid {
+    --side: max(var(--gutter), (100% - var(--page)) / 2);
+    display: grid;
+    gap: 48px;
+    padding-inline: var(--gutter);
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 22px;
+    align-content: center;
+  }
+
+  .hero-copy .actions {
+    margin-top: 8px;
+  }
+
+  .hero-caption {
+    margin-top: 14px;
+  }
+
+  @media (min-width: 1000px) {
+    .hero-grid {
+      grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
+      gap: 56px;
+      padding-left: var(--side);
+      padding-right: 0;
+      align-items: center;
+    }
+
+    .hero-shot {
+      min-width: 0;
+    }
+
+    .hero-shot :global(.bleed) {
+      width: calc(100% + 64px);
+    }
+
+    .hero-shot :global(.bleed .shot-frame) {
+      border-right: 0;
+      border-radius: var(--r-xl) 0 0 var(--r-xl);
+    }
+
+    .hero-caption {
+      display: none;
+    }
+  }
+
+  .strip {
+    padding-block: clamp(64px, 8vw, 104px) 0;
+  }
+
+  .how {
+    border-top: 1px solid var(--border);
+    margin-top: clamp(64px, 8vw, 96px);
+  }
+
+  .how-grid {
+    display: grid;
+    gap: 48px;
+  }
+
+  .how-head {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    justify-items: start;
+  }
+
+  .how-head .btn {
+    margin-top: 8px;
+  }
+
+  @media (min-width: 1000px) {
+    .how-grid {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 64px;
+    }
+
+    .how-head {
+      position: sticky;
+      top: calc(var(--nav-h) + 32px);
+    }
+  }
+
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+  }
+
+  .t-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 20px;
+    padding-bottom: 36px;
+  }
+
+  /* The thread between the numbers. */
+  .t-step::before {
+    content: "";
+    position: absolute;
+    left: 15.5px;
+    top: 36px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--border-2);
+  }
+
+  .t-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .t-step:last-child::before {
+    display: none;
+  }
+
+  .t-num {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .t-step[data-yours] .t-num {
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .t-body {
+    display: grid;
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .t-phase {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .t-title {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .t-body .body-2 {
+    max-width: 58ch;
+  }
+
+  .index {
+    border-top: 1px solid var(--border);
+  }
+
+  .index-head {
+    margin-bottom: 32px;
+  }
+
+  .rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 240px) minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 12px;
+    border-bottom: 1px solid var(--border);
+    transition: background 120ms;
+  }
+
+  .row:hover {
+    background: var(--surface-2);
+  }
+
+  .row-icon {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r);
+    background: var(--sunk);
+    color: var(--text-2);
+    transition: color 120ms;
+  }
+
+  .row:hover .row-icon {
+    color: var(--accent-text);
+  }
+
+  .row-icon :global(svg) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.6;
+  }
+
+  .row-name {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .row-blurb {
+    color: var(--text-2);
+  }
+
+  .row :global(.row-arrow) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.6;
+    color: var(--text-3);
+    transition: transform 160ms var(--ease), color 120ms;
+  }
+
+  .row:hover :global(.row-arrow) {
+    color: var(--text);
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 720px) {
+    .row {
+      grid-template-columns: 32px minmax(0, 1fr) 16px;
+      row-gap: 4px;
+    }
+
+    .row-blurb {
+      grid-column: 2;
+      grid-row: 2;
+      font-size: 14px;
+    }
+
+    .row :global(.row-arrow) {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+  }
+</style>

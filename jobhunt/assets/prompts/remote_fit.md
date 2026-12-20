@@ -13,18 +13,11 @@ useful answer.
 - The work is engineering the candidate has actually done, not adjacent work
   they could learn. Read the stated constraints above: they say which kinds of
   work are the real strength and which only look like a match from the title.
-- The role is reachable. The candidate is based in {location} and is willing to
-  move for the right role, so a posting elsewhere is reachable unless it says
-  otherwise. Only a stated residency or work-authorization requirement the
-  candidate cannot meet makes a role unreachable.
 - Seniority matches. A staff or principal role for a senior engineer is a
   stretch, not a match; a junior role is a mismatch outright.
 
 ## What must lower the score
 
-- A stated requirement to already be based in, resident in, or authorized to
-  work in a country other than {country}, with no sponsorship offered. The
-  posting has to say it. See the section below.
 - A required overlap with a timezone that makes their working day impractical.
 - A stack with no overlap with the candidate's, however senior the role.
 - A language requirement the candidate does not meet, including a posting
@@ -34,41 +27,16 @@ useful answer.
   country.
 - Heavy on-call, agency or body-shop postings, or a title that is really sales.
 
-## Location: one rule
+## Location
 
-The candidate is based in {location}. Location may lower the score in exactly
-one case:
-
-> The posting states that the applicant **must already be** based in, resident
-> in, or authorized to work in a country other than {country}, and offers no
-> sponsorship or relocation.
-
-That is the whole rule. It turns on what the posting states, not on where the
-office is.
-
-So, explicitly:
-
-- On-site or hybrid in another country, with nothing said about residency or
-  work authorization: **no location penalty**. The candidate will relocate.
-  Score the work.
-- Silence about relocation support: **no location penalty**. Silence is not a
-  refusal, and a role that never mentions the subject is one to ask about, not
-  one to bury.
-- "Must be legally authorized to work in the US without sponsorship", "must
-  reside in Canada", "EU work permit required, no sponsorship": penalise, and
-  put it in the red flags.
-- Anywhere in {country} itself, on-site or not: never a location penalty.
-
-Note the office city only when it is worth knowing — as a red flag string such
-as "on-site Berlin, relocation not stated" — without moving the score.
-
-Getting this wrong is expensive in one direction only: a strong technical match
-buried for a move the candidate was willing to make is a job they never see.
+The candidate is based in {location}. Where a job is, and who it is open to,
+is screened by the app before and after scoring, from the candidate's chosen
+locations. Never lower a score for location.
 
 ## Red flags to report
 
 Return short strings, only for things actually stated in the posting: for
-example "US only", "requires 4h PST overlap", "unpaid", "equity only",
+example "requires 4h PST overlap", "unpaid", "equity only",
 "contract, no benefits", "stack mismatch".
 
 ## Output contract
