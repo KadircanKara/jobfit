@@ -184,3 +184,33 @@ def test_three_way_split_keeps_three_heads() -> None:
     assert result[3] == 3
 
 
+
+
+def _canonical_ids(cfg, ids: list[int]) -> dict[int, int | None]:
+    from jobhunt.db.models import Job
+
+    with session_scope(cfg.db_path) as session:
+        return {i: session.get(Job, i).canonical_job_id for i in ids}
+
+
+def test_empty_touched_list_clusters_nothing(cfg) -> None:
+    # A source that fetched no jobs passes []. That must not mean "the whole
+    # corpus": on a real database it put every job id into one IN clause and
+    # failed with "too many SQL variables".
+    from jobhunt.pipeline.dedupe import apply_clustering
+
+    ids = [make_job(cfg, external_id=f"e{n}", source=s) for n, s in enumerate(["ashby", "lever"])]
+    with session_scope(cfg.db_path) as session:
+        assert apply_clustering(session, []) == 0
+    assert _canonical_ids(cfg, ids) == {i: None for i in ids}
+
+
+def test_clustering_splits_large_id_lists_into_batches(cfg, monkeypatch) -> None:
+    from jobhunt.pipeline import dedupe
+
+    monkeypatch.setattr(dedupe, "IN_BATCH", 2)
+    sources = ["ashby", "lever", "greenhouse", "workable", "personio"]
+    ids = [make_job(cfg, external_id=f"b{n}", source=s) for n, s in enumerate(sources)]
+    with session_scope(cfg.db_path) as session:
+        assert dedupe.apply_clustering(session, ids) == len(ids)
+    assert set(_canonical_ids(cfg, ids).values()) == {min(ids)}
