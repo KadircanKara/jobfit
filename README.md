@@ -68,9 +68,11 @@ Set `UNIPILE_DSN`, `UNIPILE_API_KEY` and `UNIPILE_ACCOUNT_ID` to enable it.
 
 ### Careerjet
 
-The Careerjet source searches Turkish job boards through Careerjet's API. It
-needs a free key from a [Careerjet publisher account](https://www.careerjet.com/partners/api):
-put it in `.env` as `CAREERJET_API_KEY`. `CAREERJET_USER_IP` can name your own
+The Careerjet source searches Turkish job boards through Careerjet's API. It is
+off by default because it needs a free key from a
+[Careerjet publisher account](https://www.careerjet.com/partners/api). To turn it
+on, put the key in `.env` as `CAREERJET_API_KEY` and add `CareerjetAdapter` back
+to `REGISTRY` in `jobhunt/sources/__init__.py`. `CAREERJET_USER_IP` can name your own
 address, which the API asks for; it defaults to `127.0.0.1`.
 
 ### Profile and templates
