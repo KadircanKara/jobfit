@@ -1,0 +1,69 @@
+---
+// Review aid while the three landing drafts are compared. Delete with the
+// unchosen drafts once one is locked.
+interface Props {
+  current: "launch" | "reviewer" | "split";
+}
+const { current } = Astro.props;
+const drafts = [
+  { id: "launch", label: "Launch post", href: "/" },
+  { id: "reviewer", label: "Reviewer proof", href: "/reviewer/" },
+  { id: "split", label: "Split hero", href: "/split/" },
+];
+---
+
+<nav class="switcher" aria-label="Landing page drafts">
+  <span class="switcher-label">Draft</span>
+  {
+    drafts.map((d) => (
+      <a href={d.href} aria-current={d.id === current ? "page" : undefined}>
+        {d.label}
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .switcher {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    z-index: 60;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .switcher-label {
+    padding: 0 8px 0 6px;
+    color: var(--text-3);
+  }
+
+  .switcher a {
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border-radius: var(--r);
+    color: var(--text-2);
+  }
+
+  .switcher a:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  .switcher a[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+</style>

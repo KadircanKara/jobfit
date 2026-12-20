@@ -1,0 +1,58 @@
+---
+import "../styles/global.css";
+import Nav from "../components/Nav.astro";
+import Footer from "../components/Footer.astro";
+import VariantSwitcher from "../components/VariantSwitcher.astro";
+import { product } from "../data/site";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Set on the three landing drafts so the comparison switcher shows. */
+  variant?: "launch" | "reviewer" | "split";
+}
+
+const { title, description = product.description, variant } = Astro.props;
+const fullTitle = title ? `${title} · ${product.name}` : `${product.name}: fewer, better job applications`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Same key as the app, so a choice made in one carries to the other.
+      (function () {
+        var root = document.documentElement;
+        root.classList.add("js");
+        var stored = null;
+        try {
+          stored = localStorage.getItem("jh-mode");
+        } catch (e) {}
+        var system = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        root.dataset.mode = stored === "light" || stored === "dark" ? stored : system;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Nav />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    {variant && <VariantSwitcher current={variant} />}
+    <script>
+      import "../scripts/reveal";
+    </script>
+  </body>
+</html>

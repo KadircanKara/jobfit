@@ -1,0 +1,463 @@
+---
+import { ChevronDown, Menu, X, Sun, Moon, ArrowRight } from "@lucide/astro";
+import Brand from "./Brand.astro";
+import FeatureIcon from "./FeatureIcon.astro";
+import { features, product } from "../data/site";
+
+const path = Astro.url.pathname.replace(/\/?$/, "/");
+const landing = ["/", "/reviewer/", "/split/"].includes(path);
+const anchor = (id: string) => (landing ? `#${id}` : `/#${id}`);
+const current = (slug: string) => path === `/features/${slug}/`;
+---
+
+<header class="nav" data-nav>
+  <div class="page nav-inner">
+    <Brand />
+
+    <nav class="nav-links" aria-label="Main">
+      <div class="menu" data-menu>
+        <button
+          class="nav-link menu-trigger"
+          type="button"
+          aria-expanded="false"
+          aria-controls="features-menu"
+          data-menu-trigger
+        >
+          Features
+          <ChevronDown class="chev" aria-hidden="true" />
+        </button>
+        <div class="menu-panel" id="features-menu" data-menu-panel hidden>
+          <ul class="menu-list" role="list">
+            {
+              features.map((f) => (
+                <li>
+                  <a
+                    class="menu-item"
+                    href={`/features/${f.slug}/`}
+                    aria-current={current(f.slug) ? "page" : undefined}
+                  >
+                    <span class="menu-icon" aria-hidden="true">
+                      <FeatureIcon name={f.icon} />
+                    </span>
+                    <span class="menu-text">
+                      <span class="menu-name">{f.name}</span>
+                      <span class="menu-blurb">{f.blurb}</span>
+                    </span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+      <a class="nav-link" href={anchor("how")}>How it works</a>
+      <a class="nav-link" href={anchor("sources")}>Sources</a>
+    </nav>
+
+    <div class="nav-end">
+      <button class="btn quiet icon" type="button" data-mode-toggle aria-label="Switch to light mode">
+        <Sun class="when-dark" aria-hidden="true" />
+        <Moon class="when-light" aria-hidden="true" />
+      </button>
+      <a class="btn nav-cta" href={product.appHref}>
+        Get started
+        <ArrowRight class="arrow" aria-hidden="true" />
+      </a>
+      <button
+        class="btn quiet icon nav-burger"
+        type="button"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+        aria-label="Open menu"
+        data-burger
+      >
+        <Menu class="when-closed" aria-hidden="true" />
+        <X class="when-open" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  <div class="sheet" id="mobile-menu" data-sheet hidden>
+    <div class="page sheet-inner">
+      <p class="sheet-label">Features</p>
+      <ul class="sheet-list" role="list">
+        {
+          features.map((f) => (
+            <li>
+              <a class="menu-item" href={`/features/${f.slug}/`}>
+                <span class="menu-icon" aria-hidden="true">
+                  <FeatureIcon name={f.icon} />
+                </span>
+                <span class="menu-text">
+                  <span class="menu-name">{f.name}</span>
+                  <span class="menu-blurb">{f.blurb}</span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <hr class="rule" />
+      <a class="sheet-link" href={anchor("how")}>How it works</a>
+      <a class="sheet-link" href={anchor("sources")}>Sources</a>
+      <a class="btn lg sheet-cta" href={product.appHref}>Get started</a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    transition: background 200ms, border-color 200ms;
+  }
+
+  .nav.is-stuck,
+  .nav.is-open {
+    background: var(--nav-bg);
+    border-bottom-color: var(--border);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
+
+  .nav-inner {
+    height: var(--nav-h);
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r);
+    background: transparent;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 120ms, background 120ms;
+  }
+
+  .nav-link:hover,
+  .menu-trigger[aria-expanded="true"] {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .nav-link :global(.chev) {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.8;
+    color: var(--text-3);
+    transition: transform 200ms var(--ease);
+  }
+
+  .menu-trigger[aria-expanded="true"] :global(.chev) {
+    transform: rotate(180deg);
+  }
+
+  .menu {
+    position: relative;
+  }
+
+  .menu-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: -12px;
+    width: 400px;
+    padding: 6px;
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    transform-origin: 40px 0;
+    animation: menu-in 180ms var(--ease);
+  }
+
+  /* An invisible bridge, so the pointer can cross the gap without closing it. */
+  .menu-panel::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0 auto;
+    height: 12px;
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+
+  .menu-list,
+  .sheet-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px;
+    border-radius: var(--r-lg);
+    transition: background 120ms;
+  }
+
+  .menu-item:hover,
+  .menu-item:focus-visible,
+  .menu-item[aria-current="page"] {
+    background: var(--hover);
+  }
+
+  .menu-icon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r);
+    background: var(--sunk);
+    color: var(--text-2);
+    transition: color 120ms, border-color 120ms;
+  }
+
+  .menu-item:hover .menu-icon,
+  .menu-item[aria-current="page"] .menu-icon {
+    color: var(--accent-text);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border-2));
+  }
+
+  .menu-icon :global(svg) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.6;
+  }
+
+  .menu-text {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .menu-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .menu-blurb {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-3);
+  }
+
+  .nav-end {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .nav-end :global(.btn.icon svg) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.6;
+  }
+
+  :global(:root[data-mode="light"]) .nav-end :global(.when-dark),
+  :global(:root[data-mode="dark"]) .nav-end :global(.when-light),
+  :global(:root:not([data-mode])) .nav-end :global(.when-light) {
+    display: none;
+  }
+
+  .nav-cta {
+    margin-left: 4px;
+  }
+
+  .nav-burger {
+    display: none;
+  }
+
+  .nav-burger :global(.when-open),
+  .nav.is-open .nav-burger :global(.when-closed) {
+    display: none;
+  }
+
+  .nav.is-open .nav-burger :global(.when-open) {
+    display: block;
+  }
+
+  .sheet {
+    border-top: 1px solid var(--border);
+    max-height: calc(100dvh - var(--nav-h));
+    overflow-y: auto;
+  }
+
+  .sheet-inner {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px 24px;
+  }
+
+  .sheet-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-3);
+    padding: 0 10px 4px;
+  }
+
+  .sheet .rule {
+    margin-block: 10px;
+  }
+
+  .sheet-link {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: var(--r-lg);
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .sheet-link:hover {
+    background: var(--hover);
+  }
+
+  .sheet-cta {
+    margin-top: 12px;
+  }
+
+  @media (max-width: 820px) {
+    .nav-links {
+      display: none;
+    }
+
+    .nav-burger {
+      display: inline-flex;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .nav-cta {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const nav = document.querySelector<HTMLElement>("[data-nav]")!;
+
+  // Hairline and blur only once the page has scrolled under the bar.
+  const onScroll = () => nav.classList.toggle("is-stuck", window.scrollY > 4);
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  // ---- Features menu: click or hover opens it, Escape and outside clicks close it.
+  const menu = nav.querySelector<HTMLElement>("[data-menu]")!;
+  const trigger = menu.querySelector<HTMLButtonElement>("[data-menu-trigger]")!;
+  const panel = menu.querySelector<HTMLElement>("[data-menu-panel]")!;
+  const items = () => Array.from(panel.querySelectorAll<HTMLAnchorElement>(".menu-item"));
+  let closeTimer = 0;
+
+  const setOpen = (open: boolean, focusFirst = false) => {
+    window.clearTimeout(closeTimer);
+    trigger.setAttribute("aria-expanded", String(open));
+    panel.hidden = !open;
+    if (open && focusFirst) items()[0]?.focus();
+  };
+
+  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine)");
+  // With a mouse, hovering has already opened it, so a click keeps it open
+  // rather than closing it under the pointer.
+  trigger.addEventListener("click", () => setOpen(hoverable.matches ? true : panel.hidden));
+  trigger.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true, true);
+    }
+  });
+
+  menu.addEventListener("pointerenter", () => hoverable.matches && setOpen(true));
+  menu.addEventListener("pointerleave", () => {
+    if (!hoverable.matches) return;
+    closeTimer = window.setTimeout(() => setOpen(false), 160);
+  });
+
+  panel.addEventListener("keydown", (e) => {
+    const list = items();
+    const at = list.indexOf(document.activeElement as HTMLAnchorElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = (at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+      list[next]?.focus();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!panel.hidden) {
+      setOpen(false);
+      trigger.focus();
+    }
+    if (nav.classList.contains("is-open")) setSheet(false);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!panel.hidden && !menu.contains(e.target as Node)) setOpen(false);
+  });
+
+  menu.addEventListener("focusout", (e) => {
+    if (!menu.contains(e.relatedTarget as Node | null)) setOpen(false);
+  });
+
+  // ---- Mobile sheet
+  const burger = nav.querySelector<HTMLButtonElement>("[data-burger]")!;
+  const sheet = nav.querySelector<HTMLElement>("[data-sheet]")!;
+  const setSheet = (open: boolean) => {
+    sheet.hidden = !open;
+    nav.classList.toggle("is-open", open);
+    burger.setAttribute("aria-expanded", String(open));
+    burger.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  };
+  burger.addEventListener("click", () => setSheet(sheet.hidden));
+  sheet.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("a")) setSheet(false);
+  });
+
+  // ---- Colour mode, shared with the app through the same storage key.
+  const toggle = nav.querySelector<HTMLButtonElement>("[data-mode-toggle]")!;
+  const root = document.documentElement;
+  const label = () =>
+    toggle.setAttribute("aria-label", root.dataset.mode === "light" ? "Switch to dark mode" : "Switch to light mode");
+  label();
+  toggle.addEventListener("click", () => {
+    const next = root.dataset.mode === "light" ? "dark" : "light";
+    root.dataset.mode = next;
+    try {
+      localStorage.setItem("jh-mode", next);
+    } catch {
+      /* private browsing: the choice lasts for this page only */
+    }
+    label();
+    window.dispatchEvent(new CustomEvent("modechange", { detail: next }));
+  });
+</script>

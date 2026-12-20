@@ -1,0 +1,27 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Not found">
+  <section class="section">
+    <div class="narrow wrap">
+      <h1 class="title">Nothing here.</h1>
+      <p class="lead">This address does not lead to a page. If you were heading to the app, it opens at /app once sign-in is set up.</p>
+      <div class="actions">
+        <a class="btn lg secondary" href="/">Back to the overview</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .wrap {
+    display: grid;
+    gap: 16px;
+    padding-block: 48px;
+  }
+
+  .actions {
+    margin-top: 8px;
+  }
+</style>

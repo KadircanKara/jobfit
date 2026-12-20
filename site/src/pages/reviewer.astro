@@ -1,0 +1,249 @@
+---
+// Draft B, "proof first": a centred hero over the app video, then straight to
+// the one thing nobody else does, a CV checked claim by claim.
+import { ArrowRight, Check } from "@lucide/astro";
+import Base from "../layouts/Base.astro";
+import ProductShot from "../components/ProductShot.astro";
+import Sources from "../components/Sources.astro";
+import Pipeline from "../components/Pipeline.astro";
+import Still from "../components/Still.astro";
+import Principles from "../components/Principles.astro";
+import Services from "../components/Services.astro";
+import Closing from "../components/Closing.astro";
+import { product, steps } from "../data/site";
+
+const run = steps.slice(0, 4);
+const checks = [
+  "Every line is cut from your master CV, then reworded for one posting.",
+  "A reviewer with fresh context checks the CV against your master, claim by claim.",
+  "A claim it cannot trace goes back for a fix, for up to three rounds.",
+  "A caught fabrication stays on the record, even once the CV is approved.",
+];
+---
+
+<Base variant="reviewer" title="A tailored CV for every job, nothing invented">
+  <section class="hero">
+    <div class="page hero-copy">
+      <h1 class="display">A tailored CV for every job. Nothing invented.</h1>
+      <p class="lead">
+        Jobhunt finds and ranks openings across thousands of company boards, then cuts a CV for each job you pick. A
+        reviewer checks every claim against your own master CV before you see it.
+      </p>
+      <div class="actions">
+        <a class="btn lg" href={product.appHref}>
+          Get started
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </a>
+        <a class="btn lg secondary" href="#how">See how it works</a>
+      </div>
+    </div>
+    <div class="page hero-shot">
+      <ProductShot eager />
+    </div>
+  </section>
+
+  <div class="strip"><Sources /></div>
+
+  <section class="section proof" aria-labelledby="proof-title">
+    <div class="page">
+      <div class="proof-head">
+        <div class="proof-copy" data-reveal>
+          <h2 class="title" id="proof-title">Every claim, checked against your own CV.</h2>
+          <p class="lead">
+            Tailoring is where a CV starts saying things you never did. Here a fabrication fails the CV, and fit is a
+            score, never a gate.
+          </p>
+          <p class="more"><a href="/features/tailoring/">More on tailoring and the reviewer</a></p>
+        </div>
+        <ul class="checks" role="list" data-reveal>
+          {
+            checks.map((c) => (
+              <li>
+                <Check aria-hidden="true" />
+                <span>{c}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      <div class="proof-figure" data-reveal>
+        <Still
+          name="findings-crop"
+          pan
+          width={2040}
+          height={620}
+          alt="A tailored CV for Bramble AI, approved after two rounds at fit 0.84. Under 'Caught before it shipped', the reviewer's finding: a claim about Terraform that is not in the master CV."
+          caption="Recorded from the app, on demo data. The reviewer caught an invented Terraform claim in round 1; round 2 removed it."
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section how" id="how" aria-labelledby="how-title">
+    <div class="page">
+      <div class="how-head" data-reveal>
+        <h2 class="title" id="how-title">From thousands of postings to a short list</h2>
+        <p class="lead">One button runs the pipeline, and each phase shows its progress live.</p>
+      </div>
+      <div data-reveal>
+        <Pipeline caption="" />
+      </div>
+      <ol class="phases" role="list" data-reveal>
+        {
+          run.map((s) => (
+            <li>
+              <h3 class="subtitle">{s.title}</h3>
+              <p class="body-2">{s.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="caption how-caption">The figures above are an example run, on demo data.</p>
+    </div>
+  </section>
+
+  <Principles />
+  <Services />
+  <Closing title="Apply to fewer jobs, with a CV you can defend." body="Every application aimed at a job worth it, and none carrying a claim you could not explain in an interview." />
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(56px, 9vw, 120px);
+  }
+
+  .hero-copy {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 22px;
+  }
+
+  .hero-copy .display {
+    max-width: 15ch;
+  }
+
+  .hero-copy .lead {
+    max-width: 58ch;
+  }
+
+  .hero-copy .actions {
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  .hero-shot {
+    width: min(1040px, 100% - 2 * var(--gutter));
+    margin-top: clamp(48px, 7vw, 80px);
+  }
+
+  .strip {
+    padding-block: clamp(64px, 8vw, 96px) 0;
+  }
+
+  .proof {
+    margin-top: clamp(32px, 5vw, 56px);
+  }
+
+  .proof-head {
+    display: grid;
+    gap: 32px;
+    margin-bottom: clamp(36px, 5vw, 56px);
+  }
+
+  .proof-copy {
+    display: grid;
+    gap: 18px;
+    align-content: start;
+  }
+
+  .checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+    align-content: start;
+  }
+
+  .checks li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 12px;
+    color: var(--text-2);
+  }
+
+  .checks :global(svg) {
+    width: 16px;
+    height: 16px;
+    margin-top: 4px;
+    stroke-width: 2;
+    color: var(--accent-text);
+  }
+
+  .more {
+    margin-top: 4px;
+  }
+
+  @media (min-width: 1000px) {
+    .proof-head {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      gap: 72px;
+      align-items: end;
+    }
+  }
+
+  .how {
+    border-top: 1px solid var(--border);
+  }
+
+  .how-head {
+    display: grid;
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+
+  .phases {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .phases li {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    padding: 24px 18px 0;
+  }
+
+  .phases li + li {
+    border-left: 1px solid var(--border);
+  }
+
+  .phases .subtitle {
+    font-size: 16px;
+  }
+
+  .phases .body-2 {
+    font-size: 14px;
+  }
+
+  .how-caption {
+    margin-top: 28px;
+    font-size: 12px;
+  }
+
+  @media (max-width: 760px) {
+    .phases {
+      grid-template-columns: 1fr;
+    }
+
+    .phases li,
+    .phases li + li {
+      border-left: 0;
+      padding: 20px 0 0;
+    }
+  }
+</style>
